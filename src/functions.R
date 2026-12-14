@@ -1,49 +1,37 @@
 # Common functions used across scripts
 
-#### Load all R packages installing if needed #####
+#### Load all R packages; warn of any missing #####
 
 load.packages <- function(){
+  .packages <- c(
+    
+    # CRAN
+    "tidyverse", "ape", "adephylo",  "filesstrings", "seqinr", "phangorn",
+    "installr","treespace", "httr", "assertthat", "aplot", "futile.logger",
+    "paletteer", "ggnewscale", "slider", "BiocManager",
+    "remotes", "patchwork", "ggpattern", "xlsx", "svglite",
+    
+    # Github
+    "ggtree", # 'YuLab-SMU/ggtree', # since ggtree cannot install in Bioconductor 3.15 on cluster
+    "metagMisc", #"vmikk/metagMisc",  # for converting distance matrices to data frames
+    "chopper", # "fmichonneau/chopper" # functions for converting FASTA to NEXUS format
+    
+    # Bioconductor
+    "msa", "ggmsa", "treeio", "seqLogo"
+  )
   
-  install.cran <- function(package){
-    if(!require(package, character.only = TRUE, quietly = TRUE)){
-      install.packages(package, lib = Sys.getenv("R_LIBS_USER"), repos = "https://cran.ma.imperial.ac.uk")
-      library(package, character.only = TRUE, quietly = TRUE)
-    }
-  }
-  
-  install.bioconductor <- function(package){
-    if(!require(package, character.only = TRUE, quietly = TRUE)){
-      BiocManager::install(package, lib = Sys.getenv("R_LIBS_USER"), update = FALSE)
-      library(package, character.only = TRUE, quietly = TRUE)
-    }
-  }
-  
-  install.github <- function(package){
-    pkg.name <- gsub("^.*\\/", "", package)
-    if(!require(pkg.name, character.only = TRUE, quietly = TRUE)){
-      remotes::install_github(package, lib = Sys.getenv("R_LIBS_USER"))
-      library(pkg.name, character.only = TRUE, quietly = TRUE)
-    }
-  }
-  
-  cran.packages <- c("tidyverse", "ape", "adephylo",  "filesstrings", "seqinr", "phangorn",
-                     "installr","treespace", "httr", "assertthat", "aplot",
-                     "paletteer", "ggnewscale", "slider", "BiocManager",
-                     "remotes", "patchwork", "ggpattern", "xlsx", "svglite")
-  
-  suppressPackageStartupMessages(sapply(cran.packages, install.cran))
-  
-  github.packages <- c('YuLab-SMU/ggtree', # since ggtree cannot install in Bioconductor 3.15 on cluster
-                       "vmikk/metagMisc",  # for converting distance matrices to data frames
-                       "fmichonneau/chopper" # functions for converting FASTA to NEXUS format
-  )#"vragh/seqvisr"
-  suppressPackageStartupMessages(sapply(github.packages, install.github))
-  
-  bioconductor.packages <- c("msa", "ggmsa", "treeio", "seqLogo")
-  suppressPackageStartupMessages(sapply(bioconductor.packages, install.bioconductor))
-  return()
+  suppressPackageStartupMessages({
+    is.installed <- sapply(.packages, require, character.only = TRUE)
+    if (!all(is.installed)) stop("The following packages are required:", 
+                                 paste(.packages[!is.installed], collapse = ", "))
+    rm(is.installed)
+  })
 }
 load.packages() # Must be run on source so that FASTA files prepare automatically
+
+invisible(flog.layout(layout.format('~t ~m')))
+flog.threshold(futile.logger::INFO)
+flog.info("Setup: Defining global functions and variables")
 
 #### Global variables #####
 ZFY.TREE.COLOUR <- "#860086"  #3B4992
@@ -128,7 +116,7 @@ run.clustalo.dual.profile <- function(aln.file.1, aln.file.2, out.file){
 # Run muscle on the given input FASTA and output to the given alignment file
 run.muscle <- function(fa.file, aln.file){
   MUSCLE.PATH   <- ifelse(installr::is.windows(), "muscle5.1.win64.exe", "muscle5.1.linux_intel64")
-  cat(aln.file, "\n")
+  flog.info("Running MUSCLE on %s", aln.file)
   system2(MUSCLE.PATH, paste("-align",  fa.file,
                              "-output", aln.file))
 }
@@ -379,7 +367,7 @@ prepare.fas.files <- function(){
   ape::write.FASTA(combined.aa.raw, file = FILES$combined.aa.fas)
   
   # Create supplementary table with all accessions and sequence info
-  cat("Writing metadata in Excel format\n")
+  flog.info("Writing metadata in Excel format")
   metadata$combined %>%
     dplyr::rename(Accession = accession, Species = species, Group = group,
                   Name_in_figures = common.name,Description = original.name  ) %>%
@@ -748,7 +736,7 @@ locate.NLS.in.alignment <- function(aa.alignment.file, nt.alignment.file, taxa.o
     nls.file <- paste0("aln/nls/", gsub("aln$", "nls.out", basename(aa.alignment.file)))
     fas.file <- paste0("fasta/", gsub("aln$", "fas", basename(aa.alignment.file)))
     
-    cat(timestamp(), "Running NLStradamus on ", fas.file, "to", nls.file,"\n" )
+    flog.info("Running NLStradamus on %s to %s", fas.file, nls.file)
     
     # Nuclear localisation sequence
     # using NLStradamus
@@ -988,7 +976,7 @@ printMultipleAlignment <- function(alignment, names=NULL, names.length=NA, chunk
   }
   
   result <- unlist(lapply(line.starts, create.block))
-  cat(paste0(result, "\n"))
+  flog.info(paste0(result, "\n"))
   result
 }
 
@@ -1071,7 +1059,7 @@ find.matching.range <-function(start.col, end.col, start, end, ranges){
 # their MRCA will be used as the root.
 reroot.tree <- function(tree, node.labels, position=0.01){
   if(!all(node.labels %in% tree$tip.label)){
-    cat("Not all nodes (", node.labels, ") are in the tree, cannot reroot, not changing tree\n")
+    flog.info("Not all nodes (%s) are in the tree, cannot reroot, not changing tree", node.labels)
     return(tree)
   }
   if(length(node.labels)==1){

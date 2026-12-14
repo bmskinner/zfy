@@ -14,7 +14,7 @@ source("src/calcHydrophobicity.R")
 options(dplyr.summarise.inform = FALSE)
 
 
-cat("Packages loaded\n")
+flog.info("Packages loaded")
 METADATA <- prepare.fas.files() # load FASTA files and write metadata table
 ALIGNMENTS <- read.alignments()
 
@@ -281,7 +281,7 @@ create.xlsx(kaks.exon.2, "figure/kaks.exon.2.xlsx")
 create.xlsx(kaks.exon.7, "figure/kaks.exon.7.xlsx")
 
 #### Identify the locations of the ZFs in the AA & NT MSAs ####
-cat("Identifying and plotting structural features\n")
+flog.info("Identifying and plotting structural features")
 LOCATIONS <- list()
 RANGES <- list()
 
@@ -849,7 +849,6 @@ save.double.width("figure/Figure_2_aa.structure.confident.png", aa.structure.con
 # Generate a vector of 0 (diferent aa at a site) or 1 (same aa at a site).
 calculate.gametologue.conservation <- function(zfx, zfy, common.name){
   
-  # cat(zfx, "\n")
   tryCatch({
     # Find the characters in the reference sequence
     aa.aln <- ggmsa::tidy_msa(ALIGNMENTS$aa.combined.biostrings)  %>%
@@ -999,7 +998,7 @@ ancestral.cumdiff.plot <- ancestral.cumdiff.plot +
 save.double.width(filename = "figure/Figure_Sxxxx_ancestral.cumdiff.png", ancestral.cumdiff.plot, height = 100)
 
 #### Plot the conservation of hydrophobicity across mammal/outgroup AA MSA ####
-cat("Plotting conservation of hydrophobicity\n")
+flog.info("Plotting conservation of hydrophobicity")
 msa.aa.aln.hydrophobicity <- do.call(rbind, mapply(calc.hydrophobicity, aa=ALIGNMENTS$aa.combined.biostrings@unmasked, 
                                                    sequence.name = names(ALIGNMENTS$aa.combined.biostrings@unmasked), 
                                                    window.size = 9,
@@ -1027,7 +1026,7 @@ hydrophobicity.plot <- annotate.structure.plot(hydrophobicity.plot, n.taxa)
 save.double.width("figure/hydrophobicity.convervation.tree.png", hydrophobicity.plot, height = 120)
 
 #### Plot conservation of charge across mammal/outgroup AA MSA ####
-cat("Plotting conservation of charge\n")
+flog.info("Plotting conservation of charge")
 msa.aa.aln.charge <- do.call(rbind, mapply(calc.charge, aa=ALIGNMENTS$aa.combined.biostrings@unmasked, 
                                            sequence.name = names(ALIGNMENTS$aa.combined.biostrings@unmasked), 
                                            window.size = 9,
@@ -1046,7 +1045,7 @@ charge.plot <- annotate.structure.plot(charge.plot, n.taxa)
 save.double.width("figure/charge.convervation.tree.png", charge.plot, height = 120)
 
 #### Combine charge and hydorphobicity structure plots ####
-cat("Plotting combined hydrophobicity and charge\n")
+flog.info("Plotting combined hydrophobicity and charge")
 # To test spacing and balance
 structure.plot <- (charge.plot / hydrophobicity.plot) +
   plot_layout(ncol = 1)+ 
@@ -1055,7 +1054,7 @@ save.double.width("figure/Figure_xxxx_combined_structure.plot.png", structure.pl
 
 
 #### Plot the hydrophobic patches in exons 2, 3 and 5 that are not 9aaTADs ####
-cat("Identifying hydrophobic patches\n")
+flog.info("Identifying hydrophobic patches")
 
 plot.hydrophobic.patch <- function(patch.data, patch.start, patch.end, patch.consensus){
   
@@ -1112,7 +1111,7 @@ patch.plot.complete <- exon2.hydro.plot + exon3.hydro.plot + exon5.hydro.plot +
 save.double.width(filename = "figure/Figure_Sxxxx_hydrophobic.patch.all.png", patch.plot.complete)
 
 #### Plot HyPhy RELAX test for relaxed selection ####
-cat("Plotting RELAX result\n")
+flog.info("Plotting RELAX result")
 create.relax.k.tree <- function(json.file){
   # Read the json file and parse results
   hyphy.data <- jsonlite::read_json(json.file)
@@ -1143,7 +1142,7 @@ create.relax.k.tree <- function(json.file){
   hyphy.input.tree <- reroot.tree(hyphy.input.tree, node.labels=c("Platypus_ZFX", "Australian_echidna_ZFX"),  position=0.015)
   hyphy.input.tree <- reroot.tree(hyphy.input.tree, node.labels= c("Xenopus_ZFX_L", "Xenopus_ZFX_S"),  position = 0.015) # will fail for mammal-only
 
-  cat(json.file,  paste("K =", round(hyphy.data$`test results`$`relaxation or intensification parameter`, digits = 2), 
+  flog.info(json.file,  paste("K =", round(hyphy.data$`test results`$`relaxation or intensification parameter`, digits = 2), 
       "p =", round(hyphy.data$`test results`$`p-value`, digits = 2), collapse = " "), "\n", sep = "\t")
   
   p <- ggtree(hyphy.input.tree, size=1) + 
@@ -1171,7 +1170,7 @@ if(file.exists("aln/hyphy/mammal.eumuroida.relax.json")){
 
 #### Plot HyPhy MEME test for directional selection ####
 
-cat("Plotting MEME result\n")
+flog.info("Plotting MEME result")
 
 # Read the json file of meme results for a given node
 # Filter to those of interest at p<0.05
@@ -1428,7 +1427,7 @@ plot.individual.meme.sites <- function(meme.overview, outgroup.type){
 plot.individual.meme.sites(mammal.meme.overview, "mammal")
 
 #### codeml site models to check for site-specific and branch-site selection ####
-cat("Reading codeml results\n")
+flog.info("Reading codeml results")
 # Read the test and null codeml outputs
 # These were created with a foreground node name
 read.branch.site.codeml.output <- function(fg.node.name){
@@ -1476,7 +1475,7 @@ read.branch.site.codeml.output <- function(fg.node.name){
   
   lrt.data <- calc.LRT(test.data$lnL, null.data$lnL, test.data$np, null.data$np)
   
-  cat(fg.node.name, ": p=", lrt.data$p.value, "; LRT=", lrt.data$lrt, "\n")
+  flog.info(fg.node.name, ": p=", lrt.data$p.value, "; LRT=", lrt.data$lrt, "\n")
 }
 
 # read.branch.site.codeml.output("rodentia")
@@ -1487,7 +1486,7 @@ read.site.specific.codeml.output <- function(){
   
   # Only run this section if the codeml analysis has completed
   if(!file.exists("paml/site-specific/site.specific.paml.out.txt")){
-    cat("No codeml site-specific output file to process\n")
+    flog.info("No codeml site-specific output file to process")
     return()
   }
   
@@ -1547,22 +1546,22 @@ read.site.specific.codeml.output <- function(){
   # rather than a test of positive selection. M1a fits the data much better than
   # M0,indicating that the selective pressure reflected by ω
   # varies hugely among sites.
-  cat("M0 vs. M1a (is there variability of selective pressure among sites?)\n")
-  cat("p=", lrts[[1]]$p.value, "lrt=", lrts[[1]]$lrt, "\n")
+  flog.info("M0 vs. M1a (is there variability of selective pressure among sites?)")
+  flog.info("p=", lrts[[1]]$p.value, "lrt=", lrts[[1]]$lrt)
   
   # Compared with M1a, M2a adds a class of sites under positive selection with ω2
   # > 1 (in proportion p2). This does not improve the fit of the model
   # significantly
   # (nearly neutral vs. positive selection)
-  cat("M1a, M2a(is there positive selection versus nearly neutral selection?)\n")
-  cat("p=", lrts[[2]]$p.value, "lrt=", lrts[[2]]$lrt, "\n")
+  flog.info("M1a, M2a(is there positive selection versus nearly neutral selection?)")
+  flog.info("p=", lrts[[2]]$p.value, "lrt=", lrts[[2]]$lrt)
   
   # Additional test for positive selection by comparing M7 (beta, null model)
   # against M8 (beta&ω, alternative model).
   # (positive selection vs null model)
   # Evidence for sites under positive selection 
-  cat("M7, M8 (is there positive selection at specific sites?)\n")
-  cat("p=", lrts[[3]]$p.value, "lrt=", lrts[[3]]$lrt, "\n")
+  flog.info("M7, M8 (is there positive selection at specific sites?)")
+  flog.info("p=", lrts[[3]]$p.value, "lrt=", lrts[[3]]$lrt)
 }
 
 read.site.specific.codeml.output()
@@ -1577,7 +1576,7 @@ read.site.specific.codeml.output()
 # These should be separate plots and a combined plot with both genes for eutheria only.
 
 # Combine the branch lengths with the TimeTree dates
-cat("Comparing ZFY branch lengths with divergence times\n")
+flog.info("Comparing ZFY branch lengths with divergence times")
 
 # Read the ML ZFX and ZFY trees 
 zfx.nt.aln.tree <- ape::read.tree("aln/zfx_only/zfx.nt.aln.treefile")
@@ -2046,7 +2045,10 @@ x.dists <- data.frame(x = adephylo::distRoot(zfx.nt.aln.tree)) %>%
 
 zfx.y.species.tree.merge.tips <- merge(x.dists, y.dists, by = c("rowname")) %>%
   dplyr::mutate(ratio = y/x,
-                log2ratio =log2(ratio) )
+                log2ratio =log2(ratio) ) %>%
+  merge(., zfy.mammal.nt.tree.data, by.x = "rowname", by.y = "label") %>%
+  dplyr::mutate(rowname = fct_reorder(rowname, node))
+
 
 ggplot(zfx.y.species.tree.merge.tips, aes(y = rowname, x = log2ratio,
                                           col = log2ratio > 0.5))+
@@ -2058,10 +2060,10 @@ ggplot(zfx.y.species.tree.merge.tips, aes(y = rowname, x = log2ratio,
   guides(col= "none")+
   theme_bw()+
   theme(axis.title.y = element_blank())
-
+save.double.width("figure/zfx.zfy.log2.branch.lengths.png", last_plot())
 
 #### Read final intron ML trees ####
-cat("Reading final intron trees\n")
+flog.info("Reading final intron trees")
 
 final.intron.zfy.nt.divvy.aln.tree <- ape::read.tree(FILES$final.intron.zfy.nt.aln.divvy.aln.treefile) %>%
   reroot.tree(., c("Opossum_ZFX", "Koala_ZFX"), position = 0.015)
@@ -2076,7 +2078,7 @@ final.intron.nt.divvy.aln.tree <- ape::read.tree(FILES$final.intron.nt.aln.divvy
   tidytree::groupOTU(., mammal.gene.groups, group_name = "group")
 
 #### Plot the final intron trees ####
-cat("Plotting final intron ZFX or ZFY trees\n")
+flog.info("Plotting final intron ZFX or ZFY trees")
 
 # Divvied
 final.intron.zfy.nt.divvy.aln.tree.plot <- plot.tree(final.intron.zfy.nt.divvy.aln.tree)  + xlim(0, 2) + labs(title = "ZFY (divvied)")
@@ -2084,12 +2086,12 @@ final.intron.zfx.nt.divvy.aln.tree.plot <- plot.tree(final.intron.zfx.nt.divvy.a
 save.double.width("figure/final.intron.divvy.tree.png", final.intron.zfy.nt.divvy.aln.tree.plot/final.intron.zfx.nt.divvy.aln.tree.plot)
 
 # Divvied ZFX/Y
-cat("Plotting final intron ZFX+ZFY tree\n")
+flog.info("Plotting final intron ZFX+ZFY tree")
 final.intron.nt.divvy.aln.tree.plot <- plot.tree(final.intron.nt.divvy.aln.tree, col= "group")  + xlim(0, 2) + labs(title = "ZFX/Y (divvied)")
 save.double.width("figure/final.intron.zfx.zfy.divvy.tree.png", final.intron.nt.divvy.aln.tree.plot)
 
 #### Plot the final intron MSAs ####
-cat("Plotting final intron MSAs\n")
+flog.info("Plotting final intron MSAs")
 
 plot.msa <- function(tidy.aln){
   ggplot()+
@@ -2189,5 +2191,5 @@ save.plot("figure/Figure_Sxxxx_ancestral.msa.png", ancestral.msa.plot, width=270
 
 #### Tar the figure outputs ####
 system2("tar", "czf figure.tar.gz figure")
-cat("Done!\n")
+flog.info("Figure creation done!")
 

@@ -15,18 +15,15 @@
 # conda install -c bioconda hyphy # install hyphy from bioconda
 # To activate conda from a shell script:
 # source activate hyphy
+
 #### Imports #####
 
 source("src/functions.R")
-# load.packages() - automatically loaded by functions.R
-
 source("src/find9aaTADs.R")
 source("src/findZF.R")
 source("src/calcCharge.R")
 source("src/calcHydrophobicity.R")
-
-cat("Packages loaded\n")
-
+flog.info("Packages loaded")
 #### Create output directory structure #####
 
 # Create directories that remain constant
@@ -37,11 +34,11 @@ filesstrings::create_dir("paml/exon_2")
 filesstrings::create_dir("paml/exon_7")
 
 # Clear previous analyses if present
-cat(timestamp(), "Removing existing output directories\n")
+flog.info("Removing existing output directories")
 filesstrings::remove_dir(c("aln", "figure"))
 
 # Create missing dirs if needed
-cat(timestamp(), "Creating output directories\n")
+flog.info("Creating output directories")
 create.output.dir <- function(dir.path){
   if(!filesstrings::create_dir(dir.path)) stop(paste0("Could not create output directory '", dir.path, "'"))
 }
@@ -69,7 +66,7 @@ METADATA <- prepare.fas.files()
 
 
 #### Run combined mammal/outgroup AA and DNA alignment ####
-cat(timestamp(), "Creating mammal plus outgroup alignments\n")
+flog.info("Creating mammal plus outgroup alignments")
 # Expect java on the PATH. Macse download from https://www.agap-ge2pop.org/macsee-pipelines/
 # Direct download link:
 # https://www.agap-ge2pop.org/wp-content/uploads/macse/releases/macse_v2.07.jar
@@ -77,7 +74,7 @@ cat(timestamp(), "Creating mammal plus outgroup alignments\n")
 run.macse(FILES$combined.nt.fas, "aln/combined/combined")
 
 #### Read alignments and create partition files #####
-cat(timestamp(), "Creating mammal alignments\n")
+flog.info("Creating mammal alignments")
 # Run a codon aware alignment with MACSE
 run.macse(FILES$mammal.nt.fas, "aln/mammal/mammal")
 
@@ -116,7 +113,7 @@ alg2nex(FILES$combined.nt.aln, format = "fasta", interleaved = FALSE, gap = "-",
 
 
 #### Create combined mammal/outgroup AA trees ####
-cat(timestamp(), "Creating trees\n")
+flog.info("Creating trees")
 # All outgroups
 FILES$combined.aa.aln.treefile <- run.iqtree(FILES$combined.aa.aln, 
                                              "-bb 1000", # number of bootstrap replicates
@@ -186,7 +183,7 @@ create.exon.alignment(exon1.3_6.aln, "exon_1.3-6.aln")
 run.pwm.predict()
 
 #### Find and export structural features ####
-cat(timestamp(), "Identifying structural features\n")
+flog.info("Identifying structural features")
 # Read the combined tree and find the taxa order
 combined.outgroup.tree <- read.combined.outgroup.tree(FILES$combined.aa.aln.treefile)
 combined.aa.tree <- plot.tree(combined.outgroup.tree, col = "group")
@@ -398,7 +395,7 @@ Biostrings::writeXStringSet(zfy.aa.aln,  file = "aln/zfy_only/zfy.aa.aln", forma
 
 #### Create separate trees for ZFX and ZFY sequences using species trees ####
 
-cat(timestamp(), "Running ancestral sequence reconstruction with species tree\n")
+flog.info("Running ancestral sequence reconstruction with species tree")
 
 # Run the ancestral reconstructions for protein
 zfx.aa.aln.treefile <- run.iqtree("aln/zfx_only/zfx.aa.aln", 
@@ -614,7 +611,7 @@ anc.gene.conv.control <- paste0("#GCONV_CONFIG\n",
 write_file(anc.gene.conv.control, "aln/anc.zfx.zfy.geneconv.cfg")
 
 #### Read final intron sequences #####
-cat(timestamp(), "Processing final intron sequences\n")
+flog.info("Processing final intron sequences")
 # Read all unaligned sequence files with .fa extension
 zfy.files <- list.files(path = "fasta/final.intron.zfy", pattern = "*.fa$", 
                         include.dirs = T, full.names = T)
@@ -661,7 +658,7 @@ list.files(path = c("fasta/final.intron.zfx","fasta/final.intron.zfy" ),
 
 #### Remove final intron repeats via RepeatMasker ####
 
-cat("Running RepeatMasker\n")
+flog.info("Running RepeatMasker")
 # Repeats and low complexity regions make the alignments harder. Remove as much
 # as possible before we align
 system2("RepeatMasker", paste("-s -species mammals", 
@@ -695,7 +692,7 @@ ape::write.FASTA(zf.trim, file = "aln/final.intron/final.intron.nt.trim.fas")
 #### Align final intron sequences #####
 
 # Use MUSCLE to align  - non coding
-cat(timestamp(), "Aligning final inton sequences\n")
+flog.info("Aligning final inton sequences")
 run.muscle(FILES$final.intron.zfy.nt.fas, FILES$final.intron.zfy.nt.aln)
 run.muscle(FILES$final.intron.zfx.nt.fas, FILES$final.intron.zfx.nt.aln)
 run.muscle(FILES$final.intron.nt.fas,     FILES$final.intron.nt.aln)
@@ -708,7 +705,7 @@ final.intron.nt.divvy.aln <- run.divvier(FILES$final.intron.nt.aln, "-mincol 2")
 
 #### Make ML tree based on final intron raw alignments #####
 
-cat(timestamp(), "Creating final intron ML trees using raw alignments\n")
+flog.info( "Creating final intron ML trees using raw alignments")
 
 # Make ZFY tree without species phylogeny
 final.intron.zfy.nt.aln.treefile <- run.iqtree("aln/final.intron.zfy/final.intron.zfy.nt.filt.aln", 
@@ -734,7 +731,7 @@ final.intron.nt.aln.treefile <- run.iqtree("aln/final.intron/final.intron.nt.fil
 ) 
 
 #### Make ML tree based on final intron divvied alignments ####
-cat(timestamp(), "Creating divvied alignment trees\n")
+flog.info( "Creating divvied alignment trees")
 
 # ZFY
 final.intron.zfy.nt.divvy.aln.treefile <- run.iqtree(final.intron.zfy.nt.divvy.aln,
@@ -763,7 +760,7 @@ final.intron.zfx.nt.divvy.aln.treefile <- run.iqtree(final.intron.nt.divvy.aln,
 
 #### Prepare codeml site model to check for site-specific selection ####
 
-cat(timestamp(), "Creating CODEML site model control files\n")
+flog.info("Creating CODEML site model control files")
 # Adapted from Beginner's Guide on the Use of PAML to Detect Positive Selection
 # https://academic.oup.com/mbe/article/40/4/msad041/7140562 for details
 
@@ -808,7 +805,7 @@ write_file(paml.site.file, "paml/site-specific/zfy.site-specific.paml.ctl")
 
 #### Prepare codeml branch-site model to look for selection specifically in Eumuroida ####
 
-cat(timestamp(), "Creating CODEML branch-site model control files\n")
+flog.info( "Creating CODEML branch-site model control files")
 # To look at the rodent clade, we need a rooted tree
 nt.aln.tree <- ape::read.tree(FILES$mammal.nt.aln.treefile)
 # Root the tree on platypus and resave
@@ -909,7 +906,7 @@ eumuroida.node <- ape::getMRCA(nt.aln.tree, c("Mouse_Zfy2", "Desert_hamster_Zfx-
 write.paml.fg.tree(eumuroida.node, 
                    "paml/branch-site-eumuroida")
 
-cat(timestamp(), "Creating CODEML control script\n")
+flog.info("Creating CODEML control script")
 # Add a script to submit these jobs to the cluster
 # Run the commands manually - this takes a long time to run, so only invoke when needed
 paml.shell.script <- paste0("#!/bin/bash\n\n",
@@ -930,7 +927,7 @@ write_file(paml.shell.script, "run_paml.sh")
 
 #### Run HyPhy RELAX to test for relaxed selection and MEME for diversifying selection ####
 
-cat(timestamp(), "Creating HyPhy RELAX and MEME control files\n")
+flog.info( "Creating HyPhy RELAX and MEME control files")
 # Create and save a tree in HyPhy format. Set test branches to the given node, all others
 # as reference. 
 create.mammal.hyphy.relax.tree.file <- function(fg.node, node.name){
@@ -1081,9 +1078,9 @@ write_file(paste0("#!/bin/bash\n",
 ),
 "run_hyphy.sh")
 
-cat(timestamp(), "Running HyPhy RELAX and MEME\n")
+flog.info( "Running HyPhy RELAX and MEME")
 system2("bash", "run_hyphy.sh")
 
 #### Tar the outputs ####
 system2("tar", "czf aln.tar.gz aln")
-cat(timestamp(), "Done!\n")
+flog.info( "Done!")

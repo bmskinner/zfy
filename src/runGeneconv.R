@@ -2,6 +2,8 @@
 # GENECONV is expected on the path
 source("src/functions.R")
 
+flog.info("Running GENECONV")
+
 ALIGNMENTS <- read.alignments()
 
 #### Run geneconv with the ancestral nodes and real sequences ####

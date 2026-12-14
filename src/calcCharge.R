@@ -41,6 +41,7 @@ calc.charge <- function(aa, sequence.name, window.size){
   data.frame("character" = seqinr::s2c(aa.char.nogap)) %>%
     dplyr::mutate(position_ungapped = row_number(),
       charge = case_when(character=="D" ~ -1,
+                     character=="E" ~ -1,
                      character=="K" ~ 1,
                      character=="R" ~ 1,
                      character=="H" ~ 0.5,

@@ -16,7 +16,7 @@ filesstrings::dir.remove(c("aln/final.intron.zfy", "aln/final.intron.zfx", "aln/
 filesstrings::create_dir(c("aln/final.intron.zfy", "aln/final.intron.zfx", "aln/final.intron"))
 
 #### Read sequences #####
-cat("Reading sequences\n")
+flog.info("Reading sequences")
 # Read all unaligned sequence files with .fa extension
 zfy.files <- list.files(path = "fasta/final.intron.zfy", pattern = "*.fa$", 
                        include.dirs = T, full.names = T)
@@ -59,7 +59,7 @@ list.files(path = c("fasta/final.intron.zfx","fasta/final.intron.zfy" ),
 
 #### Remove repeats via RepeatMasker ####
 
-cat("Running RepeatMasker\n")
+flog.info("Running RepeatMasker")
 # Repeats and low complexity regions make the alignments harder. Remove as much
 # as possible before we align
 system2("RepeatMasker", paste("-s -species mammals", 
@@ -93,7 +93,7 @@ ape::write.FASTA(zf.trim, file = "aln/final.intron/final.intron.nt.trim.fas")
 #### Align sequences #####
 
 # Use MUSCLE to align  - non coding
-cat("Aligning sequences\n")
+flog.info("Aligning sequences")
 run.muscle("aln/final.intron.zfy/final.intron.zfy.nt.trim.fas", FILES$final.intron.zfy.nt.aln)
 run.muscle("aln/final.intron.zfx/final.intron.zfx.nt.trim.fas", FILES$final.intron.zfx.nt.aln)
 run.muscle("aln/final.intron/final.intron.nt.trim.fas", FILES$final.intron.nt.aln)
@@ -150,7 +150,7 @@ seqinr::write.fasta(zf.aln.vec, names(zf.aln.vec), "aln/final.intron/final.intro
 
 
 #### Run divvier to improve high-confidence homologies in alignments ####
-cat("Running divvier\n")
+flog.info("Running divvier")
 
 # Note that divvier is not run on the filtered sequences above - we want to
 # compare the two methods
@@ -172,7 +172,7 @@ final.intron.nt.divvy.aln <- run.divvier(FILES$final.intron.nt.aln, "-mincol 2")
 
 #### Make ML tree based on raw alignments using species phylogienies #####
 
-# cat("Creating raw alignment speicies trees\n")
+# flog.info("Creating raw alignment speicies trees")
 # # Make the tree using the species phylogeny
 # final.intron.zfy.nt.aln.treefile <- run.iqtree(FILES$final.intron.zfy.nt.aln, 
 #                                                "-nt AUTO", # number of threads
@@ -194,7 +194,7 @@ final.intron.nt.divvy.aln <- run.divvier(FILES$final.intron.nt.aln, "-mincol 2")
 
 #### Make ML tree based on raw alignments #####
 
-cat("Creating raw alignment trees\n")
+flog.info("Creating raw alignment trees")
 # Make ZFY tree without species phylogeny
 final.intron.zfy.nt.aln.treefile <- run.iqtree("aln/final.intron.zfy/final.intron.zfy.nt.filt.aln", 
                                                "-nt AUTO", # number of threads
@@ -219,7 +219,7 @@ final.intron.nt.aln.treefile <- run.iqtree("aln/final.intron/final.intron.nt.fil
 ) 
 
 #### Make ML tree based on divvied alignments ####
-cat("Creating divvied alignment trees\n")
+flog.info("Creating divvied alignment trees")
 
 # ZFY
 final.intron.zfy.nt.divvy.aln.treefile <- run.iqtree(final.intron.zfy.nt.divvy.aln,
@@ -246,4 +246,4 @@ final.intron.zfx.nt.divvy.aln.treefile <- run.iqtree(final.intron.nt.divvy.aln,
 )
 
 #### End ####
-cat("Done!\n")
+flog.info("Done!")
