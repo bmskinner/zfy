@@ -1,0 +1,50 @@
+Arvicanthis niloticus
+Balaenoptera musculus
+Bos taurus
+Callithrix jacchus
+Canis lupus lupus
+Capra hircus cretica
+Castor canadensis
+Choloepus didactylus
+Equus caballus
+Felis catus
+Fukomys damarensis
+Gorilla gorilla
+Homo sapiens neanderthalensis
+Ictidomys tridecemlineatus arenicola
+Loxodonta africana
+Lynx canadensis
+Macaca mulatta vestita
+Manis pentadactyla
+Marmota marmota
+Meriones unguiculatus
+Monodelphis domestica
+Monodon monoceros
+Mus musculus domesticus
+Mustela erminea
+Odobenus rosmarus rosmarus
+Odocoileus virginianus
+Ornithorhynchus anatinus
+Pan troglodytes ellioti
+Papio anubis
+Peromyscus maniculatus bairdii
+Phascolarctos cinereus
+Phodopus roborovskii
+Phyllostomus discolor
+Pongo pygmaeus
+Rattus norvegicus
+Rattus rattus complex lineage III
+Rhinopithecus roxellana
+Sciurus carolinensis
+Sicista subtilis trizona
+Sus scrofa domesticus
+Tachyglossus aculeatus
+Tokudaia osimensis
+Urocitellus parryii parryii
+Ursus arctos
+Ursus maritimus
+Vulpes vulpes montana
+Zalophus californianus
+Gallus gallus
+Taeniopygia guttata
+Xenopus laevis
