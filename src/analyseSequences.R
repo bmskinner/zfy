@@ -19,6 +19,7 @@
 #### Imports #####
 
 source("src/functions.R")
+source("src/binaries.R")
 source("src/find9aaTADs.R")
 source("src/findZF.R")
 source("src/calcCharge.R")
@@ -64,19 +65,20 @@ writeLines(capture.output(sessionInfo()), "figure/session_info.txt")
 # Make metadata from file names and FASTA headers, export in Excel format.
 METADATA <- prepare.fas.files()
 
-
 #### Run combined mammal/outgroup AA and DNA alignment ####
 flog.info("Creating mammal plus outgroup alignments")
 # Expect java on the PATH. Macse download from https://www.agap-ge2pop.org/macsee-pipelines/
 # Direct download link:
 # https://www.agap-ge2pop.org/wp-content/uploads/macse/releases/macse_v2.07.jar
 # Use macse to align the nt files for combined species
-run.macse(FILES$combined.nt.fas, "aln/combined/combined")
+macse.align(fa.file = FILES$combined.nt.fas,
+            out.dir = "aln/combined")
 
 #### Read alignments and create partition files #####
 flog.info("Creating mammal alignments")
 # Run a codon aware alignment with MACSE
-run.macse(FILES$mammal.nt.fas, "aln/mammal/mammal")
+macse.align(fa.file = FILES$mammal.nt.fas,
+            out.dir = "aln/mammal")
 
 # Read all alignments in ape and Biostrings formats
 ALIGNMENTS <- read.alignments()
@@ -105,24 +107,29 @@ write_file(paste0("BEGIN SETS;\n",
            FILES$combined.nt.partition)
 
 # Resave the alignment in NEXUS format with the partitions
-alg2nex(FILES$mammal.nt.aln, format = "fasta", interleaved = FALSE, gap = "-",
+# Uses fmichonneau/chopper from Github
+chopper::alg2nex(FILES$mammal.nt.aln, format = "fasta", interleaved = FALSE, gap = "-",
         missing = "?", partition.file = FILES$mammal.nt.partition)
 
-alg2nex(FILES$combined.nt.aln, format = "fasta", interleaved = FALSE, gap = "-",
+chopper::alg2nex(FILES$combined.nt.aln, format = "fasta", interleaved = FALSE, gap = "-",
         missing = "?", partition.file = FILES$combined.nt.partition)
 
 
 #### Create combined mammal/outgroup AA trees ####
-flog.info("Creating trees")
-# All outgroups
-FILES$combined.aa.aln.treefile <- run.iqtree(FILES$combined.aa.aln, 
-                                             "-bb 1000", # number of bootstrap replicates
-                                             "-alrt 1000") # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT) 
-# Mammal only
-FILES$mammal.aa.aln.treefile <- run.iqtree(FILES$mammal.aa.aln, 
-                                             "-bb 1000", # number of bootstrap replicates
-                                             "-alrt 1000") # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT) 
 
+flog.info("Creating trees")
+
+# Combined data with all outgroups
+FILES$combined.aa.aln.treefile <- iqtree3(aln.file = FILES$combined.aa.aln,
+                                          "-bb 1000",  # number of bootstrap replicates
+                                          "-alrt 1000"  # number of approximate likelihood ratio test replicates
+)
+
+# Mammal only
+FILES$mammal.aa.aln.treefile <- iqtree3(aln.file = FILES$mammal.aa.aln,
+                                        "-bb 1000",  # number of bootstrap replicates
+                                        "-alrt 1000"  # number of approximate likelihood ratio test replicates
+)
 
 #### Create CDS NT trees #####
 
@@ -130,36 +137,43 @@ FILES$mammal.aa.aln.treefile <- run.iqtree(FILES$mammal.aa.aln,
 # Note model testing is automatically performed in IQTREE v1.5.4 onwards
 
 # All outgroups
-FILES$combined.nt.aln.treefile <- run.iqtree(FILES$combined.nt.aln, 
-                                             "-bb 1000", # number of bootstrap replicates
-                                             "-alrt 1000", # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT) 
-                                             "-st CODON",
-                                             "-asr" # Ancestral sequence resconstruction
-                                             )
+FILES$combined.nt.aln.treefile <- iqtree3(aln.file = FILES$combined.nt.aln,
+                                          "-bb 1000",  # number of bootstrap replicates
+                                          "-alrt 1000",  # number of approximate likelihood ratio test replicates
+                                          "-st CODON",
+                                          "-asr" # Ancestral sequence resconstruction
+)
 
 # Mammal only
-FILES$mammal.nt.aln.treefile <- run.iqtree(FILES$mammal.nt.aln,
-                                           "-bb 1000", # number of bootstrap replicates
-                                           "-alrt 1000", # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT)
-                                           "-st CODON", 
-                                           "-asr" # Ancestral sequence resconstruction
+FILES$mammal.nt.aln.treefile <- iqtree3(aln.file = FILES$mammal.nt.aln,
+                                          "-bb 1000",  # number of bootstrap replicates
+                                          "-alrt 1000",  # number of approximate likelihood ratio test replicates
+                                          "-st CODON",
+                                          "-asr" # Ancestral sequence resconstruction
 )
 
 #### Make individual mammal exon NT trees ####
 
 # Aim here is to look for signs of gene conversion in the final exon versus others
+# 
+# exon.aln - the alignment for the region of interest
+# name - the name for output files
 create.exon.alignment <- function(exon.aln, name){
   exon.aln <- ape::del.colgapsonly(exon.aln, threshold = 0.2) # remove columns with >20% gaps
   exon.aln.file <- paste0("aln/exons/", name)
   
   ape::write.FASTA(exon.aln, file = exon.aln.file)
   
-  system2("iqtree", paste("-s ", exon.aln.file,
-                          "-bb 1000", # number of bootstrap replicates
-                          "-alrt 1000", # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT)
-                          "-nt AUTO"), # number of threads
-          stdout = paste0(exon.aln.file, ".iqtree.log"),
-          stderr = paste0(exon.aln.file, ".iqtree.log"))
+  iqtree3(aln.file = exon.aln.file,
+          "-bb 1000", 
+          "-alrt 1000")
+  
+  # system2("iqtree", paste("-s ", exon.aln.file,
+  #                         "-bb 1000", # number of bootstrap replicates
+  #                         "-alrt 1000", # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT)
+  #                         "-nt AUTO"), # number of threads
+  #         stdout = paste0(exon.aln.file, ".iqtree.log"),
+  #         stderr = paste0(exon.aln.file, ".iqtree.log"))
 }
 
 exon.2.aln <- as.matrix(ALIGNMENTS$nt.mammal.ape)[,mouse.exons$start_nt_mammal[2]:mouse.exons$end_nt_mammal[2]]
@@ -179,8 +193,7 @@ exon1.3_6.aln <- as.matrix(ALIGNMENTS$nt.mammal.ape)[,exon1.3_6.locs]
 create.exon.alignment(exon1.3_6.aln, "exon_1.3-6.aln")
 
 #### Identify binding motifs of the ZFs in each species ####
-
-run.pwm.predict()
+pwm.predict(FILES$combined.aa.fas)
 
 #### Find and export structural features ####
 flog.info("Identifying structural features")
@@ -293,49 +306,49 @@ update.node.label <- function(tree, new.name, ...){
 }
 
 # Set node names for species tree
-species.tree <- update.node.label(species.tree, "Mus-Arvicanthis", "Mus musculus", "Arvicanthis niloticus")
-species.tree <- update.node.label(species.tree, "Rattus", "Rattus norvegicus", "Rattus rattus")
-species.tree <- update.node.label(species.tree, "Murinae", "Mus musculus", "Rattus rattus")
-species.tree <- update.node.label(species.tree, "Muridae", "Mus musculus", "Meriones unguiculatus")
-species.tree <- update.node.label(species.tree, "Cricetidae", "Peromyscus maniculatus", "Phodopus roborovskii")
-species.tree <- update.node.label(species.tree, "Eumuroida", "Mus musculus", "Phodopus roborovskii")
-species.tree <- update.node.label(species.tree, "Muroidea", "Mus musculus", "Castor canadensis")
-species.tree <- update.node.label(species.tree, "Muroidea-Fukomys", "Mus musculus", "Fukomys damarensis")
-species.tree <- update.node.label(species.tree, "Xerinae", "Marmota marmota", "Urocitellus parryii")
+species.tree <- update.node.label(species.tree, "Mus-Arvicanthis", "Mus musculus domesticus", "Arvicanthis niloticus")
+species.tree <- update.node.label(species.tree, "Rattus", "Rattus norvegicus", "Rattus rattus complex lineage III")
+species.tree <- update.node.label(species.tree, "Murinae", "Mus musculus domesticus", "Rattus rattus complex lineage III")
+species.tree <- update.node.label(species.tree, "Muridae", "Mus musculus domesticus", "Meriones unguiculatus")
+species.tree <- update.node.label(species.tree, "Cricetidae", "Peromyscus maniculatus bairdii", "Phodopus roborovskii")
+species.tree <- update.node.label(species.tree, "Eumuroida", "Mus musculus domesticus", "Phodopus roborovskii")
+species.tree <- update.node.label(species.tree, "Muroidea", "Mus musculus domesticus", "Castor canadensis")
+species.tree <- update.node.label(species.tree, "Muroidea-Fukomys", "Mus musculus domesticus", "Fukomys damarensis")
+species.tree <- update.node.label(species.tree, "Xerinae", "Marmota marmota", "Urocitellus parryii parryii")
 species.tree <- update.node.label(species.tree, "Sciuridae", "Marmota marmota", "Sciurus carolinensis")
-species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus", "Sciurus carolinensis")
-species.tree <- update.node.label(species.tree, "Hominini", "Pan troglodytes", "Homo sapiens")
-species.tree <- update.node.label(species.tree, "Homininae", "Gorilla gorilla", "Homo sapiens")
-species.tree <- update.node.label(species.tree, "Hominidae", "Pongo pygmaeus", "Homo sapiens")
-species.tree <- update.node.label(species.tree, "Cercopithecinae", "Macaca mulatta", "Papio anubis")
+species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus domesticus", "Sciurus carolinensis")
+species.tree <- update.node.label(species.tree, "Hominini", "Pan troglodytes ellioti", "Homo sapiens neanderthalensis")
+species.tree <- update.node.label(species.tree, "Homininae", "Gorilla gorilla", "Homo sapiens neanderthalensis")
+species.tree <- update.node.label(species.tree, "Hominidae", "Pongo pygmaeus", "Homo sapiens neanderthalensis")
+species.tree <- update.node.label(species.tree, "Cercopithecinae", "Macaca mulatta vestita", "Papio anubis")
 species.tree <- update.node.label(species.tree, "Cercopithecidae", "Rhinopithecus roxellana", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Catarrhini", "Homo sapiens", "Papio anubis")
+species.tree <- update.node.label(species.tree, "Catarrhini", "Homo sapiens neanderthalensis", "Papio anubis")
 species.tree <- update.node.label(species.tree, "Simiiformes", "Callithrix jacchus", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Euarchonoglires", "Mus musculus", "Papio anubis")
+species.tree <- update.node.label(species.tree, "Euarchonoglires", "Mus musculus domesticus", "Papio anubis")
 species.tree <- update.node.label(species.tree, "Otarioidea", "Zalophus californianus", "Odobenus rosmarus")
 species.tree <- update.node.label(species.tree, "Otarioidea-Mustela", "Mustela erminea", "Odobenus rosmarus")
 species.tree <- update.node.label(species.tree, "Ursus", "Ursus arctos", "Ursus maritimus")
 species.tree <- update.node.label(species.tree, "Arctoidea", "Mustela erminea", "Ursus maritimus")
 species.tree <- update.node.label(species.tree, "Canidae", "Canis lupus", "Vulpes vulpes")
-species.tree <- update.node.label(species.tree, "Caniformia", "Canis lupus", "Odobenus rosmarus")
-species.tree <- update.node.label(species.tree, "Carnivora", "Canis lupus", "Felis catus")
+species.tree <- update.node.label(species.tree, "Caniformia", "Canis lupus lupus", "Odobenus rosmarus rosmarus")
+species.tree <- update.node.label(species.tree, "Carnivora", "Canis lupus lupus", "Felis catus")
 species.tree <- update.node.label(species.tree, "Felinae", "Lynx canadensis", "Felis catus")
 species.tree <- update.node.label(species.tree, "Ferae", "Manis pentadactyla", "Felis catus")
 species.tree <- update.node.label(species.tree, "Panperissodactyla", "Equus caballus", "Felis catus")
-species.tree <- update.node.label(species.tree, "Bovidae", "Capra hircus", "Bos taurus")
+species.tree <- update.node.label(species.tree, "Bovidae", "Capra hircus cretica", "Bos taurus")
 species.tree <- update.node.label(species.tree, "Pecora", "Odocoileus virginianus", "Bos taurus")
 species.tree <- update.node.label(species.tree, "Cetacea", "Balaenoptera musculus", "Monodon monoceros")
 species.tree <- update.node.label(species.tree, "Cetruminantia", "Balaenoptera musculus", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Artiodactyla", "Sus scrofa", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Euungulata", "Sus scrofa", "Zalophus californianus")
+species.tree <- update.node.label(species.tree, "Artiodactyla", "Sus scrofa domesticus", "Bos taurus")
+species.tree <- update.node.label(species.tree, "Euungulata", "Sus scrofa domesticus", "Zalophus californianus")
 species.tree <- update.node.label(species.tree, "Scrotifera", "Phyllostomus discolor", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Boreoeutheria", "Mus musculus", "Bos taurus")
+species.tree <- update.node.label(species.tree, "Boreoeutheria", "Mus musculus domesticus", "Bos taurus")
 species.tree <- update.node.label(species.tree, "Atlantogenata", "Choloepus didactylus", "Loxodonta africana")
-species.tree <- update.node.label(species.tree, "Eutheria", "Mus musculus", "Loxodonta africana")
+species.tree <- update.node.label(species.tree, "Eutheria", "Mus musculus domesticus", "Loxodonta africana")
 species.tree <- update.node.label(species.tree, "Marsupialia", "Monodelphis domestica", "Phascolarctos cinereus")
-species.tree <- update.node.label(species.tree, "Theria", "Mus musculus", "Phascolarctos cinereus")
+species.tree <- update.node.label(species.tree, "Theria", "Mus musculus domesticus", "Phascolarctos cinereus")
 species.tree <- update.node.label(species.tree, "Monotremata", "Ornithorhynchus anatinus", "Tachyglossus aculeatus")
-species.tree <- update.node.label(species.tree, "Mammalia", "Mus musculus", "Tachyglossus aculeatus")
+species.tree <- update.node.label(species.tree, "Mammalia", "Mus musculus domesticus", "Tachyglossus aculeatus")
 ape::write.tree(species.tree, "aln/node.labeled.species.tree.nwk")
 
 # Now remove time info
@@ -350,13 +363,13 @@ ape::write.tree(zfx.phylogeny, "aln/zfx_only/zfx.nt.species.nwk")
 # For ZFY, we need to account for the two copies in mouse and Nile Rat. Split
 # these into two tips each
 zfy.phylogeny <- species.tree
-mus.node <- which(zfy.phylogeny$tip.label=="Mus musculus")
-zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Mus musculus", where=mus.node)
+mus.node <- which(zfy.phylogeny$tip.label=="Mus musculus domesticus")
+zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Mus musculus domesticus", where=mus.node)
 arvicanthis.node <- which(zfy.phylogeny$tip.label=="Arvicanthis niloticus")
 zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Arvicanthis niloticus", where=arvicanthis.node)
 
 # Replace node numbers for the newly added sequences
-zfy.phylogeny <- update.node.label(zfy.phylogeny, "Mus", "Mus musculus", "Mus musculus")
+zfy.phylogeny <- update.node.label(zfy.phylogeny, "Mus", "Mus musculus domesticus", "Mus musculus domesticus")
 zfy.phylogeny <- update.node.label(zfy.phylogeny, "Arvicanthis", "Arvicanthis niloticus", "Arvicanthis niloticus")
 
 # Get the ordered set of tip labels from metadata based on the tree order. 
@@ -708,23 +721,20 @@ final.intron.nt.divvy.aln <- run.divvier(FILES$final.intron.nt.aln, "-mincol 2")
 flog.info( "Creating final intron ML trees using raw alignments")
 
 # Make ZFY tree without species phylogeny
-final.intron.zfy.nt.aln.treefile <- run.iqtree("aln/final.intron.zfy/final.intron.zfy.nt.filt.aln", 
-                                               "-nt AUTO", # number of threads
+final.intron.zfy.nt.aln.treefile <- iqtree3("aln/final.intron.zfy/final.intron.zfy.nt.filt.aln", 
                                                "-bb 1000",
                                                "-alrt 1000",
                                                "-keep-ident"
 ) 
 
 # Make ZFX tree without species phylogeny
-final.intron.zfx.nt.aln.treefile <- run.iqtree("aln/final.intron.zfx/final.intron.zfx.nt.filt.aln", 
-                                               "-nt AUTO", # number of threads
+final.intron.zfx.nt.aln.treefile <- iqtree3("aln/final.intron.zfx/final.intron.zfx.nt.filt.aln", 
                                                "-bb 1000",
                                                "-alrt 1000",
                                                "-keep-ident"
 )
 
-final.intron.nt.aln.treefile <- run.iqtree("aln/final.intron/final.intron.nt.filt.aln", 
-                                           "-nt AUTO",
+final.intron.nt.aln.treefile <- iqtree3("aln/final.intron/final.intron.nt.filt.aln", 
                                            "-bb 1000",
                                            "-alrt 1000",
                                            "-keep-ident"
@@ -734,24 +744,21 @@ final.intron.nt.aln.treefile <- run.iqtree("aln/final.intron/final.intron.nt.fil
 flog.info( "Creating divvied alignment trees")
 
 # ZFY
-final.intron.zfy.nt.divvy.aln.treefile <- run.iqtree(final.intron.zfy.nt.divvy.aln,
-                                                     "-nt AUTO",
+final.intron.zfy.nt.divvy.aln.treefile <- iqtree3(final.intron.zfy.nt.divvy.aln,
                                                      "-bb 1000",
                                                      "-alrt 1000",
                                                      "-keep-ident"
 )
 
 # ZFX
-final.intron.zfx.nt.divvy.aln.treefile <- run.iqtree(final.intron.zfx.nt.divvy.aln,
-                                                     "-nt AUTO",
+final.intron.zfx.nt.divvy.aln.treefile <- iqtree3(final.intron.zfx.nt.divvy.aln,
                                                      "-bb 1000",
                                                      "-alrt 1000",
                                                      "-keep-ident"
 )
 
 # ZFX/Y
-final.intron.zfx.nt.divvy.aln.treefile <- run.iqtree(final.intron.nt.divvy.aln,
-                                                     "-nt AUTO",
+final.intron.zfx.nt.divvy.aln.treefile <- iqtree3(final.intron.nt.divvy.aln,
                                                      "-bb 1000",
                                                      "-alrt 1000",
                                                      "-keep-ident"

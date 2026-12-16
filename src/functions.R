@@ -41,10 +41,6 @@ TAD.COLOUR      <- "#00366C" # fill color max from "grDevices::Blues 3"
 NLS.COLOUR      <- "#3CB22D"  #60CC52 #2CA02C
 ZF.COLOUR       <- "grey"
 
-
-
-# CLUSTALO.PATH <- ifelse(installr::is.windows(), "bin/clustal-omega-1.2.2-win64/clustalo.exe", "clustalo") 
-
 # Common file paths
 FILES <- list(
   mammal.nt.fas = "fasta/mammal.nt.fas",
@@ -80,114 +76,6 @@ FILES <- list(
   final.intron.zfx.nt.aln.divvy.aln.treefile = "aln/final.intron.zfx/final.intron.zfx.nt.aln.divvy.aln.treefile",
   final.intron.nt.aln.divvy.aln.treefile = "aln/final.intron/final.intron.nt.aln.divvy.aln.treefile"
 )
-
-#### Invokations of external binaries #####
-
-# Run MACSE on the given input FASTA and output to the given alignment file base name.
-# NT and AA alignments will be generated.
-# ... other arguments to macse
-run.macse <- function(fa.file, aln.file, ...){
-  aa.out <- paste0(aln.file, ".aa.aln")
-  nt.out <- paste0(aln.file, ".nt.aln")
-  # Run a codon aware alignment with MACSE
-  # Here, macse is an alias on the PATH to java -jar /path/to/macse/jar
-  system2("macse", paste(" -prog alignSequences",
-                        "-seq",    fa.file, # input
-                        "-out_NT", nt.out,  # output nt alignment
-                        "-out_AA", aa.out,  # output aa alignment
-                        ...), # any other options
-          stdout = paste0(aln.file, ".macse.log"),  # logs
-          stderr = paste0(aln.file, ".macse.log"))  # error logs
-  
-  # Return output file names
-  list("aa" = aa.out, "nt" = nt.out)
-}
-
-# Create a alignment of two existing alignments (or an alignment and a single sequence FASTA)
-# This preserves the structure of the existing alignments
-run.clustalo.dual.profile <- function(aln.file.1, aln.file.2, out.file){
-  if(!file.exists(CLUSTALO.PATH)) stop("ClustalO not found")
-  system2(CLUSTALO.PATH, paste("--profile1", aln.file.1,
-                               "--profile2", aln.file.2,
-                               "-o", out.file,
-                               "--force")) # overwrite existing alignments
-}
-
-# Run muscle on the given input FASTA and output to the given alignment file
-run.muscle <- function(fa.file, aln.file){
-  MUSCLE.PATH   <- ifelse(installr::is.windows(), "muscle5.1.win64.exe", "muscle5.1.linux_intel64")
-  flog.info("Running MUSCLE on %s", aln.file)
-  system2(MUSCLE.PATH, paste("-align",  fa.file,
-                             "-output", aln.file))
-}
-
-# Run IQTREE on the given alignment file (should end .aln)
-run.iqtree <- function(aln.file, ...){
-  # Note - cluster default versions IQTREE 1.6 and 2.0.6 reliably segfault using -st CODON 
-  # Manually added 2.4.0 to PATH, appears stable
-  system2("iqtree2", paste("-s ", aln.file, 
-                          "-nt 6",  # number of threads
-                          ...), # any other arguments to iqtree
-          stdout = gsub(".aln$", ".iqtree.log", aln.file), 
-          stderr = gsub(".aln$", ".iqtree.log", aln.file))
-  
-  # Return file with tree
-  paste0(aln.file, ".treefile")
-}
-
-# Run HyPhy MEME on the given alignment and tree. Returns the output file path
-run.hyphy.meme <- function(nex.file, tree.file){
-  
-  json.file <- paste0( tree.file, ".json")
-  bash.file <- paste0( tree.file, ".sh")
-  # Create control script for MEME
-  write_file(paste0("#!/bin/bash\n",
-                    "source activate hyphy\n\n",
-                    
-                    "# MEME test for positive selection at individual sites\n",
-                    "hyphy meme --alignment  ", nex.file, " --tree ", tree.file, " --branches Test --output ", json.file, "\n"
-                    
-  ),
-  bash.file)
-  system2("bash", bash.file)
-  json.file
-}
-
-# Run divvier from within a conda environment (named divvier).Creates a divvied
-# alignment.
-# aln.file - the alignment to divvy
-# ... - other options to divvier
-# Returns - the divvied alignment file path
-run.divvier <- function(aln.file, ...){
-  bash.file <- paste0(aln.file, ".sh")
-  write_file(paste0("#!/bin/bash\n",
-                    "source activate divvier\n\n",
-                    
-                    "# Identify phylogenetically informatve sites with indels\n",
-                    "divvier -divvygap ", paste(...), " ", aln.file, "\n",
-                    
-                    "# Ensure file extension is aln for use in IQTREE\n",
-                    "mv ", paste0(aln.file, ".divvy.fas"), " ", paste0(aln.file, ".divvy.aln"), "\n"
-                    
-  ),
-  bash.file)
-  system2("bash", bash.file)
-  # Return the divvied file
-  paste0(aln.file, ".divvy.aln")
-}
-
-# Run pwm_predict on the combined aa fasta file
-run.pwm.predict <- function(){
-  # Path must be absolute for pwm_predict
-  system2("pwm_predict", "-l 20 `realpath fasta/combined.aa.fas`")
-
-  filesstrings::move_files(files = c("fasta/combined.aa.pwm"),
-                           destinations = c("aln/pwm"),
-                           overwrite = TRUE)
-  # Remove header and split the output PWMs to separate files
-  system2("cat", "aln/pwm/combined.aa.pwm | grep -v ';' | split -l 5 - aln/pwm/zf_")
-}
-
 
 #### Functions needed to load data files #####
 
@@ -394,7 +282,7 @@ save.double.width <- function(filename, plot, height=170){
 plot.tree <- function(tree.data, tiplab.font.size = 2, ...){
   
   # Remove underscores for pretty printing
-  tree.data$tip.label <- str_replace_all(tree.data$tip.label, "_"," ")
+  tree.data$tip.label <- stringr::str_replace_all(tree.data$tip.label, "_"," ")
   
   # Get the complete node labels
   # Separate out bootstrap info
@@ -791,8 +679,12 @@ read.combined.outgroup.tree <- function(file){
   combined.outgroup.tree <- phytools::reroot(combined.outgroup.tree, xenopus.node, position = 0.1)
   ape::write.tree(combined.outgroup.tree, file = rooted.file)
   
-  mammal.gene.groups <- split(METADATA$combined$common.name, METADATA$combined$group)
-  combined.outgroup.tree <- groupOTU(combined.outgroup.tree, mammal.gene.groups, group_name = "group")
+  combined.outgroup.tree <- PhylogeneticAnalysisHelper::add.tree.grouping(combined.outgroup.tree,METADATA$combined,
+                                                tip.label.column = "common.name",
+                                                grouping.column = "group")
+  
+  # mammal.gene.groups <- split(METADATA$combined$common.name, METADATA$combined$group)
+  # combined.outgroup.tree <- groupOTU(combined.outgroup.tree, mammal.gene.groups, group_name = "group")
   combined.outgroup.tree
 }
 
@@ -812,8 +704,6 @@ read.mammal.outgroup.tree <- function(file){
 }
 
 #### Other functions #####
-
-timestamp <- function() format(Sys.time(), "%Y-%m-%d %H:%M:%S")
 
 # Translate ungapped coordinates back to gapped
 # site.no.gap - the integer site in an ungapped sequence to convert
