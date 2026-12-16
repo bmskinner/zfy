@@ -25,9 +25,8 @@ mouse.exons <- find.exons()
 #### Plot combined mammal/outgroup AA tree ####
 
 combined.outgroup.tree <- read.combined.outgroup.tree(FILES$combined.aa.aln.treefile)
-combined.outgroup.tree <-  reroot.tree(combined.outgroup.tree, c("Xenopus_ZFX.S","Xenopus_ZFX.L"), position = 0.000000001)
 
-combined.aa.tree <- plot.tree(combined.outgroup.tree, col = "group")+
+combined.aa.tree <- plot.tree(combined.outgroup.tree, col = "group") +
   coord_cartesian(clip="off", xlim = c(0, 0.8), ylim= c(-0.05, length(combined.outgroup.tree$tip.label)))
   
 # Find the location of the Eumuroida clade in the plot
