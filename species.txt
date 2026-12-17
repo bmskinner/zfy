@@ -41,13 +41,9 @@ Sciurus carolinensis
 Sicista subtilis trizona
 Sus scrofa domesticus
 Tachyglossus aculeatus
-Thomomys bottae bottae
 Tokudaia osimensis
 Urocitellus parryii parryii
 Ursus arctos
 Ursus maritimus
 Vulpes vulpes montana
 Zalophus californianus
-Gallus gallus
-Taeniopygia guttata
-Xenopus laevis

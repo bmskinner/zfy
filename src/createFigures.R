@@ -85,14 +85,14 @@ mammal.taxa.name.order <- get_taxa_name(plot.zfx.zfy)
 tree.zfx <- ape::drop.tip(nt.aln.tree, mammal.gene.groups$ZFY)
 tree.zfx <- groupOTU(tree.zfx, mammal.gene.groups, group_name = "group")
 ape::write.tree(tree.zfx, file = paste0(FILES$mammal.nt.aln, ".zfx.treefile"))
-plot.zfx <- plot.tree(tree.zfx) + coord_cartesian(clip="off", xlim = c(0, 0.65))
+plot.zfx <- plot.tree(tree.zfx) #+ coord_cartesian(clip="off", xlim = c(0, 0.65))
 save.double.width("figure/mammal.zfx.tree.png", plot.zfx)
 
 # Keep Zfy and outgroups, drop other tips
 tree.zfy <- ape::keep.tip(nt.aln.tree, c(mammal.gene.groups$ZFY, mammal.gene.groups$Outgroup))
 tree.zfy <- groupOTU(tree.zfy, mammal.gene.groups, group_name = "group")
 ape::write.tree(tree.zfy, file = paste0(FILES$mammal.nt.aln, ".zfy.treefile"))
-plot.zfy <- plot.tree(tree.zfy) + coord_cartesian(clip="off", xlim = c(0, 0.65))
+plot.zfy <- plot.tree(tree.zfy)#+ coord_cartesian(clip="off", xlim = c(0, 0.65))
 save.double.width("figure/mammal.zfy.tree.png", plot.zfy)
 
 #### Plot mammal exon NT trees ####

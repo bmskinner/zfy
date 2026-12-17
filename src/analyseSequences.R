@@ -235,128 +235,162 @@ readr::write_tsv(locations.NLS, "aln/locations.NLS.mammal.tsv")
 
 ##### Fetch TimeTree divergence times to highlight the rapid evolution in the rodents #####
 
-get.time.tree <- function(tax.a, tax.b){
-  tryCatch({
-    tt <- httr::GET(paste0("http://timetree.temple.edu/api/pairwise/",tax.a, "/", tax.b))
-    Sys.sleep(0.5) # rate limit
-    if(as.numeric(tt$headers$`content-length`)>1000){
-      message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
-      return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
-                        "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
-                        "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
-    }
-    
-    ct <- content(tt)
-    # Parse the response
-    data <- as.data.frame( str_split(ct, "\r\n"), col.names = c("V1")) %>% 
-      dplyr::slice_tail(n=1) %>%
-      tidyr::separate_wider_delim( cols = V1, delim = ",", 
-                                   names = c("taxon_a_id","taxon_b_id","scientific_name_a",
-                                             "scientific_name_b","all_total","precomputed_age",
-                                             "precomputed_ci_low","precomputed_ci_high","adjusted_age"))
-    return(data)
-  }, error = function(e) { 
-    message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
-    message("Original error message:")
-    message(conditionMessage(e))
-    
-    return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
-                      "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
-                      "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
-  }  ) 
-}
+# get.time.tree <- function(tax.a, tax.b){
+#   tryCatch({
+#     tt <- httr::GET(paste0("http://timetree.temple.edu/api/pairwise/",tax.a, "/", tax.b))
+#     Sys.sleep(0.5) # rate limit
+#     if(as.numeric(tt$headers$`content-length`)>1000){
+#       message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
+#       return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
+#                         "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
+#                         "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
+#     }
+#     
+#     ct <- content(tt)
+#     # Parse the response
+#     data <- as.data.frame( str_split(ct, "\r\n"), col.names = c("V1")) %>% 
+#       dplyr::slice_tail(n=1) %>%
+#       tidyr::separate_wider_delim( cols = V1, delim = ",", 
+#                                    names = c("taxon_a_id","taxon_b_id","scientific_name_a",
+#                                              "scientific_name_b","all_total","precomputed_age",
+#                                              "precomputed_ci_low","precomputed_ci_high","adjusted_age"))
+#     return(data)
+#   }, error = function(e) { 
+#     message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
+#     message("Original error message:")
+#     message(conditionMessage(e))
+#     
+#     return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
+#                       "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
+#                       "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
+#   }  ) 
+# }
 
-# Save to avoid repeated API calls
-if(!file.exists( "time.tree.data.tsv")){
-  
-  # Get the NCBI taxon ids for each species and add to metadata
-  taxon.data <- lapply( METADATA$mammal$species, \(x) httr::GET( paste0("http://timetree.temple.edu/api/taxon/",curl::curl_escape(x)))  ) 
-  taxon.ids <- sapply(lapply(taxon.data, httr::content), \(x) x$taxon_id)
-  METADATA$mammal$taxon_id <- taxon.ids
-  
-  # Find the pairwise distances between each species
-  pairwise.species <- expand.grid(unique(METADATA$mammal$taxon_id), unique(METADATA$mammal$taxon_id)) %>%
-    dplyr::filter(Var1!=Var2, Var1<Var2) %>% # only call each pair once
-    dplyr::arrange(Var1, Var2)
-  
-  pairwise.times <- do.call(rbind, mapply(get.time.tree, pairwise.species$Var1, pairwise.species$Var2, SIMPLIFY = FALSE))
-  write_tsv(pairwise.times, file = "time.tree.data.tsv", col_names = T, quote = "none")
-}
+# # Save to avoid repeated API calls
+# if(!file.exists( "time.tree.data.tsv")){
+#   
+#   # Get the NCBI taxon ids for each species and add to metadata
+#   taxon.data <- lapply( METADATA$mammal$species, \(x) httr::GET( paste0("http://timetree.temple.edu/api/taxon/",curl::curl_escape(x)))  ) 
+#   taxon.ids <- sapply(lapply(taxon.data, httr::content), \(x) x$taxon_id)
+#   METADATA$mammal$taxon_id <- taxon.ids
+#   
+#   # Find the pairwise distances between each species
+#   pairwise.species <- expand.grid(unique(METADATA$mammal$taxon_id), unique(METADATA$mammal$taxon_id)) %>%
+#     dplyr::filter(Var1!=Var2, Var1<Var2) %>% # only call each pair once
+#     dplyr::arrange(Var1, Var2)
+#   
+#   pairwise.times <- do.call(rbind, mapply(get.time.tree, pairwise.species$Var1, pairwise.species$Var2, SIMPLIFY = FALSE))
+#   write_tsv(pairwise.times, file = "time.tree.data.tsv", col_names = T, quote = "none")
+# }
 
 ##### Create species trees for ZFX and ZFY using TimeTree Newick tree #####
 
 # Create a species list for use in bulk TimeTree website. Note that this may not 
 # retrieve the full species tree - check manually. The manual output is saved
 # to ./species_names.nwk
-write.table(unique(METADATA$mammal$species), file = "figure/species_names.tsv", 
-            row.names = FALSE, col.names = FALSE, quote = FALSE)
+# write.table(unique(METADATA$mammal$species), file = "figure/species_names.tsv", 
+#             row.names = FALSE, col.names = FALSE, quote = FALSE)
 
-# Read the manually created species tree
+
+# Read the species tree downloaded from TimeTree
 # Replace the Latin names with common names, and ZFX/ZFY suffix to make
 # gene specific species trees
 species.tree <- ape::read.tree("species_names.nwk")
 species.tree$tip.label <- gsub("_", " ", species.tree$tip.label)
 
-# Set a new node label for the common ancestral node of the given species
-# tree - the tree to update
-# new.name - the new name for a node
-# ... the tip labels defining the node to update; MRCA of given tips.
-update.node.label <- function(tree, new.name, ...){
-  test.node <- ape::getMRCA(tree, c(...))
-  tree$node.label[test.node-length(tree$tip.label)] <- new.name
-  tree
+
+# Given an input tree, add clade names to the intermediate nodes. These are the
+# best taxonomic names found to represent the taxa we have
+set.node.clade.names <- function(species.tree){
+  # Set a new node label for the common ancestral node of the given species
+  # tree - the tree to update
+  # new.name - the new name for a node
+  # ... the tip labels defining the node to update; MRCA of given tips.
+  update.node.label <- function(tree, new.name, ...){
+    test.node <- ape::getMRCA(tree, c(...))
+    tree$node.label[test.node-length(tree$tip.label)] <- new.name
+    tree
+  }
+  
+  # When searching TimeTree, we only want a single species - so we specified a
+  # subspecies. The divergence times are correct for the species overall, so
+  # we can remove the subspecies to match our species metadata
+  species.tree <- replace.tip.label(species.tree, "Mus musculus domesticus", "Mus musculus")
+  species.tree <- replace.tip.label(species.tree, "Homo sapiens neanderthalensis", "Homo sapiens")
+  species.tree <- replace.tip.label(species.tree, "Rattus rattus complex lineage III", "Rattus rattus")
+  species.tree <- replace.tip.label(species.tree, "Peromyscus maniculatus bairdii", "Peromyscus maniculatus")
+  species.tree <- replace.tip.label(species.tree, "Castor fiber fiber", "Castor fiber")
+  species.tree <- replace.tip.label(species.tree, "Sicista subtilis trizona", "Sicista trizona")
+  species.tree <- replace.tip.label(species.tree, "Urocitellus parryii parryii", "Urocitellus parryii")
+  species.tree <- replace.tip.label(species.tree, "Ictidomys tridecemlineatus arenicola", "Ictidomys tridecemlineatus")
+  species.tree <- replace.tip.label(species.tree, "Pan troglodytes ellioti", "Pan troglodytes")
+  species.tree <- replace.tip.label(species.tree, "Macaca mulatta vestita", "Macaca mulatta")
+  species.tree <- replace.tip.label(species.tree, "Odobenus rosmarus rosmarus", "Odobenus rosmarus")
+  species.tree <- replace.tip.label(species.tree, "Canis lupus lupus", "Canis lupus")
+  species.tree <- replace.tip.label(species.tree, "Capra hircus cretica", "Capra hircus")
+  species.tree <- replace.tip.label(species.tree, "Sus scrofa domesticus", "Sus scrofa")
+  species.tree <- replace.tip.label(species.tree, "Vulpes vulpes montana", "Vulpes vulpes")
+  
+  # Set node names for species tree
+  species.tree <- update.node.label(species.tree, "Mus-Arvicanthis", "Mus musculus", "Arvicanthis niloticus")
+  species.tree <- update.node.label(species.tree, "Mus-Tokudaia", "Mus musculus", "Tokudaia osimensis")
+  species.tree <- update.node.label(species.tree, "Rattus", "Rattus norvegicus", "Rattus rattus")
+  species.tree <- update.node.label(species.tree, "Murinae", "Mus musculus", "Rattus rattus")
+  species.tree <- update.node.label(species.tree, "Muridae", "Mus musculus", "Meriones unguiculatus")
+  species.tree <- update.node.label(species.tree, "Cricetidae", "Peromyscus maniculatus", "Phodopus roborovskii")
+  species.tree <- update.node.label(species.tree, "Eumuroida", "Mus musculus", "Phodopus roborovskii")
+  species.tree <- update.node.label(species.tree, "Muroidea", "Mus musculus", "Castor canadensis")
+  species.tree <- update.node.label(species.tree, "Castor", "Castor fiber", "Castor canadensis")
+  species.tree <- update.node.label(species.tree, "Bathyergidae", "Fukomys damarensis", "Heterocephalus glaber")
+  species.tree <- update.node.label(species.tree, "Muroidea-Bathyergidae", "Mus musculus", "Fukomys damarensis")
+  species.tree <- update.node.label(species.tree, "Myomorpha", "Sicista trizona", "Mus musculus")
+  species.tree <- update.node.label(species.tree, "Marmotini", "Marmota marmota", "Urocitellus parryii")
+  species.tree <- update.node.label(species.tree, "Ictidomys-Urocitellus", "Ictidomys tridecemlineatus", "Urocitellus parryii")
+  species.tree <- update.node.label(species.tree, "Sciuridae", "Marmota marmota", "Sciurus carolinensis")
+  species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus", "Sciurus carolinensis")
+  species.tree <- update.node.label(species.tree, "Hominini", "Pan troglodytes", "Homo sapiens")
+  species.tree <- update.node.label(species.tree, "Homininae", "Gorilla gorilla", "Homo sapiens")
+  species.tree <- update.node.label(species.tree, "Hominidae", "Pongo pygmaeus", "Homo sapiens")
+  species.tree <- update.node.label(species.tree, "Cercopithecinae", "Macaca mulatta", "Papio anubis")
+  species.tree <- update.node.label(species.tree, "Cercopithecidae", "Rhinopithecus roxellana", "Papio anubis")
+  species.tree <- update.node.label(species.tree, "Catarrhini", "Homo sapiens", "Papio anubis")
+  species.tree <- update.node.label(species.tree, "Simiiformes", "Callithrix jacchus", "Papio anubis")
+  species.tree <- update.node.label(species.tree, "Euarchonoglires", "Mus musculus", "Papio anubis")
+  species.tree <- update.node.label(species.tree, "Otarioidea", "Zalophus californianus", "Odobenus rosmarus")
+  species.tree <- update.node.label(species.tree, "Otarioidea-Mustela", "Mustela erminea", "Odobenus rosmarus")
+  species.tree <- update.node.label(species.tree, "Ursus", "Ursus arctos", "Ursus maritimus")
+  species.tree <- update.node.label(species.tree, "Arctoidea", "Mustela erminea", "Ursus maritimus")
+  species.tree <- update.node.label(species.tree, "Canidae", "Canis lupus", "Vulpes vulpes")
+  species.tree <- update.node.label(species.tree, "Caniformia", "Canis lupus", "Odobenus rosmarus")
+  species.tree <- update.node.label(species.tree, "Carnivora", "Canis lupus", "Felis catus")
+  species.tree <- update.node.label(species.tree, "Felinae", "Lynx canadensis", "Felis catus")
+  species.tree <- update.node.label(species.tree, "Ferae", "Manis pentadactyla", "Felis catus")
+  species.tree <- update.node.label(species.tree, "Panperissodactyla", "Equus caballus", "Felis catus")
+  species.tree <- update.node.label(species.tree, "Bovidae", "Capra hircus", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Pecora", "Odocoileus virginianus", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Cetacea", "Balaenoptera musculus", "Monodon monoceros")
+  species.tree <- update.node.label(species.tree, "Cetruminantia", "Balaenoptera musculus", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Artiodactyla", "Sus scrofa", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Euungulata", "Sus scrofa", "Zalophus californianus")
+  species.tree <- update.node.label(species.tree, "Scrotifera", "Phyllostomus discolor", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Boreoeutheria", "Mus musculus", "Bos taurus")
+  species.tree <- update.node.label(species.tree, "Atlantogenata", "Choloepus didactylus", "Loxodonta africana")
+  species.tree <- update.node.label(species.tree, "Eutheria", "Mus musculus", "Loxodonta africana")
+  species.tree <- update.node.label(species.tree, "Marsupialia", "Monodelphis domestica", "Phascolarctos cinereus")
+  species.tree <- update.node.label(species.tree, "Theria", "Mus musculus", "Phascolarctos cinereus")
+  species.tree <- update.node.label(species.tree, "Monotremata", "Ornithorhynchus anatinus", "Tachyglossus aculeatus")
+  species.tree <- update.node.label(species.tree, "Mammalia", "Mus musculus", "Tachyglossus aculeatus")
+  species.tree
 }
 
-# Set node names for species tree
-species.tree <- update.node.label(species.tree, "Mus-Arvicanthis", "Mus musculus domesticus", "Arvicanthis niloticus")
-species.tree <- update.node.label(species.tree, "Rattus", "Rattus norvegicus", "Rattus rattus complex lineage III")
-species.tree <- update.node.label(species.tree, "Murinae", "Mus musculus domesticus", "Rattus rattus complex lineage III")
-species.tree <- update.node.label(species.tree, "Muridae", "Mus musculus domesticus", "Meriones unguiculatus")
-species.tree <- update.node.label(species.tree, "Cricetidae", "Peromyscus maniculatus bairdii", "Phodopus roborovskii")
-species.tree <- update.node.label(species.tree, "Eumuroida", "Mus musculus domesticus", "Phodopus roborovskii")
-species.tree <- update.node.label(species.tree, "Muroidea", "Mus musculus domesticus", "Castor canadensis")
-species.tree <- update.node.label(species.tree, "Muroidea-Fukomys", "Mus musculus domesticus", "Fukomys damarensis")
-species.tree <- update.node.label(species.tree, "Xerinae", "Marmota marmota", "Urocitellus parryii parryii")
-species.tree <- update.node.label(species.tree, "Sciuridae", "Marmota marmota", "Sciurus carolinensis")
-species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus domesticus", "Sciurus carolinensis")
-species.tree <- update.node.label(species.tree, "Hominini", "Pan troglodytes ellioti", "Homo sapiens neanderthalensis")
-species.tree <- update.node.label(species.tree, "Homininae", "Gorilla gorilla", "Homo sapiens neanderthalensis")
-species.tree <- update.node.label(species.tree, "Hominidae", "Pongo pygmaeus", "Homo sapiens neanderthalensis")
-species.tree <- update.node.label(species.tree, "Cercopithecinae", "Macaca mulatta vestita", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Cercopithecidae", "Rhinopithecus roxellana", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Catarrhini", "Homo sapiens neanderthalensis", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Simiiformes", "Callithrix jacchus", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Euarchonoglires", "Mus musculus domesticus", "Papio anubis")
-species.tree <- update.node.label(species.tree, "Otarioidea", "Zalophus californianus", "Odobenus rosmarus")
-species.tree <- update.node.label(species.tree, "Otarioidea-Mustela", "Mustela erminea", "Odobenus rosmarus")
-species.tree <- update.node.label(species.tree, "Ursus", "Ursus arctos", "Ursus maritimus")
-species.tree <- update.node.label(species.tree, "Arctoidea", "Mustela erminea", "Ursus maritimus")
-species.tree <- update.node.label(species.tree, "Canidae", "Canis lupus", "Vulpes vulpes")
-species.tree <- update.node.label(species.tree, "Caniformia", "Canis lupus lupus", "Odobenus rosmarus rosmarus")
-species.tree <- update.node.label(species.tree, "Carnivora", "Canis lupus lupus", "Felis catus")
-species.tree <- update.node.label(species.tree, "Felinae", "Lynx canadensis", "Felis catus")
-species.tree <- update.node.label(species.tree, "Ferae", "Manis pentadactyla", "Felis catus")
-species.tree <- update.node.label(species.tree, "Panperissodactyla", "Equus caballus", "Felis catus")
-species.tree <- update.node.label(species.tree, "Bovidae", "Capra hircus cretica", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Pecora", "Odocoileus virginianus", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Cetacea", "Balaenoptera musculus", "Monodon monoceros")
-species.tree <- update.node.label(species.tree, "Cetruminantia", "Balaenoptera musculus", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Artiodactyla", "Sus scrofa domesticus", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Euungulata", "Sus scrofa domesticus", "Zalophus californianus")
-species.tree <- update.node.label(species.tree, "Scrotifera", "Phyllostomus discolor", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Boreoeutheria", "Mus musculus domesticus", "Bos taurus")
-species.tree <- update.node.label(species.tree, "Atlantogenata", "Choloepus didactylus", "Loxodonta africana")
-species.tree <- update.node.label(species.tree, "Eutheria", "Mus musculus domesticus", "Loxodonta africana")
-species.tree <- update.node.label(species.tree, "Marsupialia", "Monodelphis domestica", "Phascolarctos cinereus")
-species.tree <- update.node.label(species.tree, "Theria", "Mus musculus domesticus", "Phascolarctos cinereus")
-species.tree <- update.node.label(species.tree, "Monotremata", "Ornithorhynchus anatinus", "Tachyglossus aculeatus")
-species.tree <- update.node.label(species.tree, "Mammalia", "Mus musculus domesticus", "Tachyglossus aculeatus")
+species.tree <- set.node.clade.names(species.tree)
+# Write out a tree that has the brance lengths as divergence ages
 ape::write.tree(species.tree, "aln/node.labeled.species.tree.nwk")
 
-# Now remove time info
+# Now remove branch lengths - we just want to keep the topology
 species.tree$edge.length <- NULL # remove times
 
-# Make the ZFX tree
+# Make the species tree for ZFX evolutionary rate analysis
 zfx.phylogeny <- species.tree
 zfx.phylogeny$tip.label <- sapply(zfx.phylogeny$tip.label, \(x) unique(METADATA$mammal[METADATA$mammal$species==x & (METADATA$mammal$group=="ZFX" | METADATA$mammal$group=="Outgroup"),]$common.name), simplify = TRUE)
 zfx.phylogeny$tip.label <- gsub(" ", "_", zfx.phylogeny$tip.label)
@@ -365,13 +399,13 @@ ape::write.tree(zfx.phylogeny, "aln/zfx_only/zfx.nt.species.nwk")
 # For ZFY, we need to account for the two copies in mouse and Nile Rat. Split
 # these into two tips each
 zfy.phylogeny <- species.tree
-mus.node <- which(zfy.phylogeny$tip.label=="Mus musculus domesticus")
-zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Mus musculus domesticus", where=mus.node)
+mus.node <- which(zfy.phylogeny$tip.label=="Mus musculus")
+zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Mus musculus", where=mus.node)
 arvicanthis.node <- which(zfy.phylogeny$tip.label=="Arvicanthis niloticus")
 zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Arvicanthis niloticus", where=arvicanthis.node)
 
 # Replace node numbers for the newly added sequences
-zfy.phylogeny <- update.node.label(zfy.phylogeny, "Mus", "Mus musculus domesticus", "Mus musculus domesticus")
+zfy.phylogeny <- update.node.label(zfy.phylogeny, "Mus", "Mus musculus", "Mus musculus")
 zfy.phylogeny <- update.node.label(zfy.phylogeny, "Arvicanthis", "Arvicanthis niloticus", "Arvicanthis niloticus")
 
 # Get the ordered set of tip labels from metadata based on the tree order. 
@@ -414,12 +448,14 @@ flog.info("Running ancestral sequence reconstruction with species tree")
 
 # Run the ancestral reconstructions for protein
 zfx.aa.aln.treefile <- iqtree3("aln/zfx_only/zfx.aa.aln", 
-           "-te aln/zfx_only/zfx.nt.species.nwk", # user tree guide
+           "-t aln/zfx_only/zfx.nt.species.nwk", # user tree 
+           "--tree-fix", # compute with this fixed tree
            "-keep_empty_seq",
            "--ancestral")
 
 zfy.aa.aln.treefile <- iqtree3("aln/zfy_only/zfy.aa.aln", 
-           "-te aln/zfy_only/zfy.nt.species.nwk", # user tree guide
+           "-t aln/zfy_only/zfy.nt.species.nwk", # user tree fixed
+           "--tree-fix",
            "-keep_empty_seq",
            "--ancestral")
 

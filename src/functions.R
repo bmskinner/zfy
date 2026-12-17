@@ -945,6 +945,13 @@ find.matching.range <-function(start.col, end.col, start, end, ranges){
   if(length(hit)==0) 0 else hit
 }
 
+# If tree has a tip with the given name, replace with the new name
+# Returns the modified tree
+replace.tip.label <- function(tree, old.name, new.name){
+  tree$tip.label <- sapply(tree$tip.label, \(x) ifelse(x==old.name, new.name, x))
+  tree
+}
+
 # Reroot the given tree to the given nodes. If node labels contains more than one node,
 # their MRCA will be used as the root.
 reroot.tree <- function(tree, node.labels, position=0.01){
