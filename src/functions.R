@@ -43,13 +43,13 @@ ZF.COLOUR       <- "grey"
 
 # Common file paths
 FILES <- list(
-  mammal.nt.fas = "fasta/mammal.nt.fas",
-  mammal.aa.fas = "fasta/mammal.aa.fas",
-  combined.nt.fas = "fasta/combined.nt.fas",
+  mammal.nt.fas = "fasta/mammal.fas",
+  # mammal.aa.fas = "fasta/mammal.aa.fas",
+  combined.nt.fas = "fasta/combined.fas",
   combined.nt.aln = "aln/combined/combined.nt.aln",
   combined.nt.nexus = "aln/combined/combined.nt.nex",
   combined.nt.partition = "aln/combined/combined.nt.partition",
-  combined.aa.fas = "fasta/combined.aa.fas",
+  # combined.aa.fas = "fasta/combined.aa.fas",
   combined.aa.aln = "aln/combined/combined.aa.aln",
   mammal.nt.aln = "aln/mammal/mammal.nt.aln",
   mammal.nt.nexus = "aln/mammal/mammal.nt.nex",
@@ -231,7 +231,7 @@ prepare.fas.files <- function(){
   
   # Write the combined fasta to file with .fas extension
   ape::write.FASTA(mammal.nt.raw, file = FILES$mammal.nt.fas)
-  ape::write.FASTA(mammal.aa.raw, file = FILES$mammal.aa.fas)
+  # ape::write.FASTA(mammal.aa.raw, file = FILES$mammal.aa.fas)
   
   # Read outgroup NT FA files
   # Read all unaligned sequence files with .fa extension
@@ -252,7 +252,7 @@ prepare.fas.files <- function(){
   combined.aa.raw <- ape::trans(combined.nt.raw)
   
   ape::write.FASTA(combined.nt.raw, file = FILES$combined.nt.fas)
-  ape::write.FASTA(combined.aa.raw, file = FILES$combined.aa.fas)
+  # ape::write.FASTA(combined.aa.raw, file = FILES$combined.aa.fas)
   
   # Create supplementary table with all accessions and sequence info
   flog.info("Writing metadata in Excel format")
@@ -953,7 +953,6 @@ reroot.tree <- function(tree, node.labels, position=0.01){
     return(tree)
   }
   if(length(node.labels)==1){
-    
     return(phytools::reroot(tree, which(tree$tip.label==node.labels), position = position))
   }
   root.node <- ape::getMRCA(tree, node.labels)

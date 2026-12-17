@@ -65,7 +65,10 @@ writeLines(capture.output(sessionInfo()), "figure/session_info.txt")
 # Make metadata from file names and FASTA headers, export in Excel format.
 METADATA <- prepare.fas.files()
 
-#### Run combined mammal/outgroup AA and DNA alignment ####
+#### Run alignments ####
+
+##### Run combined mammal/outgroup AA and DNA alignment #####
+
 flog.info("Creating mammal plus outgroup alignments")
 # Expect java on the PATH. Macse download from https://www.agap-ge2pop.org/macsee-pipelines/
 # Direct download link:
@@ -74,7 +77,7 @@ flog.info("Creating mammal plus outgroup alignments")
 macse.align(fa.file = FILES$combined.nt.fas,
             out.dir = "aln/combined")
 
-#### Read alignments and create partition files #####
+##### Read alignments and create partition files ######
 flog.info("Creating mammal alignments")
 # Run a codon aware alignment with MACSE
 macse.align(fa.file = FILES$mammal.nt.fas,
@@ -115,44 +118,46 @@ chopper::alg2nex(FILES$combined.nt.aln, format = "fasta", interleaved = FALSE, g
         missing = "?", partition.file = FILES$combined.nt.partition)
 
 
-#### Create combined mammal/outgroup AA trees ####
+#### Create ML trees ####
+
+##### Create combined mammal/outgroup AA trees #####
 
 flog.info("Creating trees")
 
 # Combined data with all outgroups
 FILES$combined.aa.aln.treefile <- iqtree3(aln.file = FILES$combined.aa.aln,
-                                          "-bb 1000",  # number of bootstrap replicates
-                                          "-alrt 1000"  # number of approximate likelihood ratio test replicates
+                                          "--ufboot 1000",
+                                          "--alrt 1000"
 )
 
 # Mammal only
 FILES$mammal.aa.aln.treefile <- iqtree3(aln.file = FILES$mammal.aa.aln,
-                                        "-bb 1000",  # number of bootstrap replicates
-                                        "-alrt 1000"  # number of approximate likelihood ratio test replicates
+                                        "--ufboot 1000",  # number of bootstrap replicates
+                                        "--alrt 1000"  # number of approximate likelihood ratio test replicates
 )
 
-#### Create CDS NT trees #####
+##### Create CDS NT trees #####
 
 # Make ML tree and reconstruct ancestral sequences
 # Note model testing is automatically performed in IQTREE v1.5.4 onwards
 
 # All outgroups
 FILES$combined.nt.aln.treefile <- iqtree3(aln.file = FILES$combined.nt.aln,
-                                          "-bb 1000",  # number of bootstrap replicates
-                                          "-alrt 1000",  # number of approximate likelihood ratio test replicates
-                                          "-st CODON",
-                                          "-asr" # Ancestral sequence resconstruction
+                                          "--ufboot 1000",  # number of bootstrap replicates
+                                          "--alrt 1000" ,  # number of approximate likelihood ratio test replicates
+                                          "--seqtype CODON",
+                                          "--ancestral" # Ancestral sequence resconstruction
 )
 
 # Mammal only
 FILES$mammal.nt.aln.treefile <- iqtree3(aln.file = FILES$mammal.nt.aln,
-                                          "-bb 1000",  # number of bootstrap replicates
-                                          "-alrt 1000",  # number of approximate likelihood ratio test replicates
-                                          "-st CODON",
-                                          "-asr" # Ancestral sequence resconstruction
+                                        "--ufboot 1000",  # number of bootstrap replicates
+                                        "--alrt 1000" ,  # number of approximate likelihood ratio test replicates
+                                          "--seqtype CODON",
+                                          "--ancestral" # Ancestral sequence resconstruction
 )
 
-#### Make individual mammal exon NT trees ####
+##### Make individual mammal exon NT trees #####
 
 # Aim here is to look for signs of gene conversion in the final exon versus others
 # 
@@ -165,15 +170,8 @@ create.exon.alignment <- function(exon.aln, name){
   ape::write.FASTA(exon.aln, file = exon.aln.file)
   
   iqtree3(aln.file = exon.aln.file,
-          "-bb 1000", 
-          "-alrt 1000")
-  
-  # system2("iqtree", paste("-s ", exon.aln.file,
-  #                         "-bb 1000", # number of bootstrap replicates
-  #                         "-alrt 1000", # number of replicates to perform SH-like approximate likelihood ratio test (SH-aLRT)
-  #                         "-nt AUTO"), # number of threads
-  #         stdout = paste0(exon.aln.file, ".iqtree.log"),
-  #         stderr = paste0(exon.aln.file, ".iqtree.log"))
+          "--ufboot 1000",  # number of bootstrap replicates
+          "--alrt 1000")
 }
 
 exon.2.aln <- as.matrix(ALIGNMENTS$nt.mammal.ape)[,mouse.exons$start_nt_mammal[2]:mouse.exons$end_nt_mammal[2]]
@@ -192,10 +190,12 @@ exon1.3_6.locs <- c(mouse.exons$start_nt_codon_offset_mammal[1]:mouse.exons$end_
 exon1.3_6.aln <- as.matrix(ALIGNMENTS$nt.mammal.ape)[,exon1.3_6.locs]
 create.exon.alignment(exon1.3_6.aln, "exon_1.3-6.aln")
 
-#### Identify binding motifs of the ZFs in each species ####
+#### Identify structural features ####
+
+##### Find binding motifs of the ZFs  #####
 pwm.predict(FILES$combined.aa.fas)
 
-#### Find and export structural features ####
+##### Find 9aaTADs and NLS #####
 flog.info("Identifying structural features")
 # Read the combined tree and find the taxa order
 combined.outgroup.tree <- read.combined.outgroup.tree(FILES$combined.aa.aln.treefile)
@@ -231,7 +231,9 @@ readr::write_tsv(locations.9aaTAD, "aln/locations.9aaTAD.mammal.tsv")
 locations.NLS <- locate.NLS.in.alignment(FILES$mammal.aa.aln, FILES$mammal.nt.aln, mammal.taxa.name.order)
 readr::write_tsv(locations.NLS, "aln/locations.NLS.mammal.tsv")
 
-#### Fetch TimeTree divergence times to highlight the rapid evolution in the rodents ####
+#### Make species trees ####
+
+##### Fetch TimeTree divergence times to highlight the rapid evolution in the rodents #####
 
 get.time.tree <- function(tax.a, tax.b){
   tryCatch({
@@ -281,7 +283,7 @@ if(!file.exists( "time.tree.data.tsv")){
   write_tsv(pairwise.times, file = "time.tree.data.tsv", col_names = T, quote = "none")
 }
 
-#### Create species trees for ZFX and ZFY using TimeTree Newick tree ####
+##### Create species trees for ZFX and ZFY using TimeTree Newick tree #####
 
 # Create a species list for use in bulk TimeTree website. Note that this may not 
 # retrieve the full species tree - check manually. The manual output is saved
@@ -382,7 +384,7 @@ zfy.phylogeny$tip.label <- gsub(" ", "_", zfy.phylogeny$tip.label)
 ape::write.tree(zfy.phylogeny, "aln/zfy_only/zfy.nt.species.nwk")
 
 
-#### Export ZFX and ZFY alignments separately ####
+##### Export ZFX and ZFY alignments separately #####
 
 # Write ZFX nt sequences to file
 zfx.nt.aln <- ALIGNMENTS$nt.mammal.biostrings@unmasked[names(ALIGNMENTS$nt.mammal.biostrings@unmasked) %in% c(METADATA$mammal$common.name[METADATA$mammal$group=="ZFX"], 
@@ -406,22 +408,20 @@ zfy.aa.aln <- ALIGNMENTS$aa.mammal.biostrings@unmasked[names(ALIGNMENTS$aa.mamma
 Biostrings::writeXStringSet(zfy.aa.aln,  file = "aln/zfy_only/zfy.aa.aln", format = "fasta")
 
 
-#### Create separate trees for ZFX and ZFY sequences using species trees ####
+##### Create separate trees for ZFX and ZFY sequences using species trees #####
 
 flog.info("Running ancestral sequence reconstruction with species tree")
 
 # Run the ancestral reconstructions for protein
-zfx.aa.aln.treefile <- run.iqtree("aln/zfx_only/zfx.aa.aln", 
-           "-nt AUTO", # number of threads
+zfx.aa.aln.treefile <- iqtree3("aln/zfx_only/zfx.aa.aln", 
            "-te aln/zfx_only/zfx.nt.species.nwk", # user tree guide
            "-keep_empty_seq",
-           "-asr")
+           "--ancestral")
 
-zfy.aa.aln.treefile <- run.iqtree("aln/zfy_only/zfy.aa.aln", 
-           "-nt AUTO", # number of threads
+zfy.aa.aln.treefile <- iqtree3("aln/zfy_only/zfy.aa.aln", 
            "-te aln/zfy_only/zfy.nt.species.nwk", # user tree guide
            "-keep_empty_seq",
-           "-asr")
+           "--ancestral")
 
 # Run the ancestral reconstructions for nucleotides
 zfx.nt.aln.treefile <- run.iqtree("aln/zfx_only/zfx.nt.aln", 
@@ -438,7 +438,7 @@ zfy.nt.aln.treefile <- run.iqtree("aln/zfy_only/zfy.nt.aln",
                                   "-keep_empty_seq",
                                   "-asr")
 
-#### Remove duplicate species nodes from the protein trees  ####
+##### Remove duplicate species nodes from the protein trees  #####
 # For a ~species tree, we only need one sequence per species. Either can be dropped,
 # since they give the same branching order
 
@@ -458,7 +458,7 @@ zfy.aa.aln.tree <- reroot.tree(zfy.aa.aln.tree, c("Platypus_ZFX", "Autralian_ech
 zfx.aa.aln.tree$tip.label <- str_replace(zfx.aa.aln.tree$tip.label, "_Z[F|f][X|x].*", "")
 zfy.aa.aln.tree$tip.label <- str_replace(zfy.aa.aln.tree$tip.label, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")
 
-#### Remove duplicate species nodes from the nucleotide trees  ####
+##### Remove duplicate species nodes from the nucleotide trees  #####
 # For a ~species tree, we only need one sequence per species. Either can be dropped,
 # since they give the same branching order
 
@@ -478,7 +478,7 @@ zfy.nt.aln.tree <- reroot.tree(zfy.nt.aln.tree, c("Platypus_ZFX", "Autralian_ech
 zfx.nt.aln.tree$tip.label <- str_replace(zfx.nt.aln.tree$tip.label, "_Z[F|f][X|x].*", "")
 zfy.nt.aln.tree$tip.label <- str_replace(zfy.nt.aln.tree$tip.label, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")
 
-#### Plot ZFX / ZFY tree comparisons  ####
+##### Plot ZFX / ZFY tree comparisons  #####
 
 # Plot the two trees with node labels
 zfx.nt.aln.tree.plot <- plot.tree(zfx.nt.aln.tree) + geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")
@@ -493,7 +493,9 @@ zfy.aa.aln.tree.plot <- plot.tree(zfy.aa.aln.tree) + geom_nodelab(size=2, nudge_
 save.double.width("figure/species.tree.aa.zfx.png", zfx.aa.aln.tree.plot)
 save.double.width("figure/species.tree.aa.zfy.png", zfy.aa.aln.tree.plot)
 
-#### Create ancestral protein sequence reconstructions including indels as per ancseq ####
+# Run ancestral sequence reconstruction ####
+
+##### Create ancestral protein sequence reconstructions including indels as per ancseq #####
 
 # Find indels from alignment
 convert.indels.to.binary <- function(aln.file){
@@ -552,7 +554,7 @@ ancestral.zfx.seqs <- merge(ancestral.zfx.seqs, ancestral.zfx.indels, by = c("No
 write.table(ancestral.zfy.seqs, "aln/zfy_only/zfy.indel.filtered.state")
 write.table(ancestral.zfx.seqs, "aln/zfx_only/zfx.indel.filtered.state")
 
-#### Export ancestral protein ZFX/Y reconstructions for each node in the species tree ####
+##### Export ancestral protein ZFX/Y reconstructions for each node in the species tree #####
 
 get.node.sequence <- function(node.name, ancestral.seq.table, type){
   ancestral.seq.table %>%
@@ -623,7 +625,9 @@ anc.gene.conv.control <- paste0("#GCONV_CONFIG\n",
 
 write_file(anc.gene.conv.control, "aln/anc.zfx.zfy.geneconv.cfg")
 
-#### Read final intron sequences #####
+#### Analyse final intron ####
+
+##### Read final intron sequences ######
 flog.info("Processing final intron sequences")
 # Read all unaligned sequence files with .fa extension
 zfy.files <- list.files(path = "fasta/final.intron.zfy", pattern = "*.fa$", 
@@ -654,7 +658,7 @@ ape::write.FASTA(zfx.read, file = FILES$final.intron.zfx.nt.fas)
 zf.all <- c(zfx.read, zfy.read)
 ape::write.FASTA(zf.all, file = FILES$final.intron.nt.fas)
 
-#### Write final intron metadata to supplement ####
+##### Write final intron metadata to supplement #####
 
 list.files(path = c("fasta/final.intron.zfx","fasta/final.intron.zfy" ), 
            pattern = "*.fa$", include.dirs = T, full.names = T) %>%
@@ -669,7 +673,7 @@ list.files(path = c("fasta/final.intron.zfx","fasta/final.intron.zfy" ),
   dplyr::arrange(Group, Species) %>%
   create.xlsx(., "figure/accessions.final.intron.supplement.xlsx")
 
-#### Remove final intron repeats via RepeatMasker ####
+##### Remove final intron repeats via RepeatMasker #####
 
 flog.info("Running RepeatMasker")
 # Repeats and low complexity regions make the alignments harder. Remove as much
@@ -702,70 +706,71 @@ zfx.trim$Australian_echidna_ZFX <- NULL
 zf.trim  <- c(zfx.trim, zfy.trim)
 ape::write.FASTA(zf.trim, file = "aln/final.intron/final.intron.nt.trim.fas")
 
-#### Align final intron sequences #####
+##### Align final intron sequences ######
 
 # Use MUSCLE to align  - non coding
 flog.info("Aligning final inton sequences")
-run.muscle(FILES$final.intron.zfy.nt.fas, FILES$final.intron.zfy.nt.aln)
-run.muscle(FILES$final.intron.zfx.nt.fas, FILES$final.intron.zfx.nt.aln)
-run.muscle(FILES$final.intron.nt.fas,     FILES$final.intron.nt.aln)
+muscle(fa.file = FILES$final.intron.zfy.nt.fas, out.dir = "aln/final.intron.zfy")
+muscle(fa.file = FILES$final.intron.zfx.nt.fas, out.dir = "aln/final.intron.zfx")
+muscle(fa.file = FILES$final.intron.nt.fas,     out.dir = "aln/final.intron")
 
-#### Run divvier to improve high-confidence homologies in final intron alignments ####
+##### Run divvier to improve high-confidence homologies in final intron alignments #####
 
-final.intron.zfy.nt.divvy.aln <- run.divvier(FILES$final.intron.zfy.nt.aln, "-mincol 2")
-final.intron.zfx.nt.divvy.aln <- run.divvier(FILES$final.intron.zfx.nt.aln, "-mincol 2")
-final.intron.nt.divvy.aln <- run.divvier(FILES$final.intron.nt.aln, "-mincol 2")
+final.intron.zfy.nt.divvy.aln <- divvier(FILES$final.intron.zfy.nt.aln, "-mincol 2")
+final.intron.zfx.nt.divvy.aln <- divvier(FILES$final.intron.zfx.nt.aln, "-mincol 2")
+final.intron.nt.divvy.aln <- divvier(FILES$final.intron.nt.aln, "-mincol 2")
 
-#### Make ML tree based on final intron raw alignments #####
+##### Make ML tree based on final intron raw alignments ######
 
 flog.info( "Creating final intron ML trees using raw alignments")
 
 # Make ZFY tree without species phylogeny
 final.intron.zfy.nt.aln.treefile <- iqtree3("aln/final.intron.zfy/final.intron.zfy.nt.filt.aln", 
-                                               "-bb 1000",
-                                               "-alrt 1000",
-                                               "-keep-ident"
+                                            "--ufboot 1000",
+                                            "--alrt 1000",
+                                            "-keep-ident"
 ) 
 
 # Make ZFX tree without species phylogeny
 final.intron.zfx.nt.aln.treefile <- iqtree3("aln/final.intron.zfx/final.intron.zfx.nt.filt.aln", 
-                                               "-bb 1000",
-                                               "-alrt 1000",
-                                               "-keep-ident"
+                                            "--ufboot 1000",
+                                            "--alrt 1000",
+                                            "-keep-ident"
 )
 
 final.intron.nt.aln.treefile <- iqtree3("aln/final.intron/final.intron.nt.filt.aln", 
-                                           "-bb 1000",
-                                           "-alrt 1000",
-                                           "-keep-ident"
+                                        "--ufboot 1000",
+                                        "--alrt 1000",
+                                        "-keep-ident"
 ) 
 
-#### Make ML tree based on final intron divvied alignments ####
+##### Make ML tree based on final intron divvied alignments #####
 flog.info( "Creating divvied alignment trees")
 
 # ZFY
 final.intron.zfy.nt.divvy.aln.treefile <- iqtree3(final.intron.zfy.nt.divvy.aln,
-                                                     "-bb 1000",
-                                                     "-alrt 1000",
+                                                  "--ufboot 1000",
+                                                  "--alrt 1000",
                                                      "-keep-ident"
 )
 
 # ZFX
 final.intron.zfx.nt.divvy.aln.treefile <- iqtree3(final.intron.zfx.nt.divvy.aln,
-                                                     "-bb 1000",
-                                                     "-alrt 1000",
+                                                  "--ufboot 1000",
+                                                  "--alrt 1000",
                                                      "-keep-ident"
 )
 
 # ZFX/Y
 final.intron.zfx.nt.divvy.aln.treefile <- iqtree3(final.intron.nt.divvy.aln,
-                                                     "-bb 1000",
-                                                     "-alrt 1000",
-                                                     "-keep-ident"
+                                                  "--ufboot 1000",
+                                                  "--alrt 1000",
+                                                  "-keep-ident"
 )
 
+#### Run site-specific selection testing
 
-#### Prepare codeml site model to check for site-specific selection ####
+##### Prepare codeml site model to check for site-specific selection #####
 
 flog.info("Creating CODEML site model control files")
 # Adapted from Beginner's Guide on the Use of PAML to Detect Positive Selection
@@ -810,7 +815,7 @@ paml.site.file <- paste0("seqfile   = ../../", FILES$mammal.nt.aln, " * alignmen
                          "omega     = 0.5 * initial omega value\n")
 write_file(paml.site.file, "paml/site-specific/zfy.site-specific.paml.ctl")
 
-#### Prepare codeml branch-site model to look for selection specifically in Eumuroida ####
+##### Prepare codeml branch-site model to look for selection specifically in Eumuroida #####
 
 flog.info( "Creating CODEML branch-site model control files")
 # To look at the rodent clade, we need a rooted tree
@@ -932,7 +937,7 @@ paml.shell.script <- paste0("#!/bin/bash\n\n",
 )
 write_file(paml.shell.script, "run_paml.sh")
 
-#### Run HyPhy RELAX to test for relaxed selection and MEME for diversifying selection ####
+##### Run HyPhy RELAX to test for relaxed selection and MEME for diversifying selection #####
 
 flog.info( "Creating HyPhy RELAX and MEME control files")
 # Create and save a tree in HyPhy format. Set test branches to the given node, all others
