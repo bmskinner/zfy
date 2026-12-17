@@ -5,11 +5,13 @@ Callithrix jacchus
 Canis lupus lupus
 Capra hircus cretica
 Castor canadensis
+Castor fiber fiber
 Choloepus didactylus
 Equus caballus
 Felis catus
 Fukomys damarensis
 Gorilla gorilla
+Heterocephalus glaber
 Homo sapiens neanderthalensis
 Ictidomys tridecemlineatus arenicola
 Loxodonta africana
@@ -39,6 +41,7 @@ Sciurus carolinensis
 Sicista subtilis trizona
 Sus scrofa domesticus
 Tachyglossus aculeatus
+Thomomys bottae bottae
 Tokudaia osimensis
 Urocitellus parryii parryii
 Ursus arctos
