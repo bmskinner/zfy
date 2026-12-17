@@ -396,8 +396,8 @@ zfx.phylogeny$tip.label <- sapply(zfx.phylogeny$tip.label, \(x) unique(METADATA$
 zfx.phylogeny$tip.label <- gsub(" ", "_", zfx.phylogeny$tip.label)
 ape::write.tree(zfx.phylogeny, "aln/zfx_only/zfx.nt.species.nwk")
 
-# For ZFY, we need to account for the two copies in mouse and Nile Rat. Split
-# these into two tips each
+# For ZFY, we need to account for the two copies in mouse and Nile Rat. Create
+# two tips for each species
 zfy.phylogeny <- species.tree
 mus.node <- which(zfy.phylogeny$tip.label=="Mus musculus")
 zfy.phylogeny <- phytools::bind.tip(zfy.phylogeny, "Mus musculus", where=mus.node)
@@ -460,19 +460,21 @@ zfy.aa.aln.treefile <- iqtree3("aln/zfy_only/zfy.aa.aln",
            "--ancestral")
 
 # Run the ancestral reconstructions for nucleotides
-zfx.nt.aln.treefile <- run.iqtree("aln/zfx_only/zfx.nt.aln", 
-                                  "-nt AUTO", # number of threads
-                                  "-te aln/zfx_only/zfx.nt.species.nwk", # user tree guide
-                                  "-st CODON",
-                                  "-keep_empty_seq",
-                                  "-asr")
+zfx.nt.aln.treefile <- iqtree3("aln/zfx_only/zfx.nt.aln", 
+                               "-nt AUTO", # number of threads
+                               "-t aln/zfx_only/zfx.nt.species.nwk", # user tree guide
+                               "-st CODON",
+                               "--tree-fix",
+                               "-keep_empty_seq",
+                               "--ancestral")
 
-zfy.nt.aln.treefile <- run.iqtree("aln/zfy_only/zfy.nt.aln", 
-                                  "-nt AUTO", # number of threads
-                                  "-te aln/zfy_only/zfy.nt.species.nwk", # user tree guide
-                                  "-st CODON",
-                                  "-keep_empty_seq",
-                                  "-asr")
+zfy.nt.aln.treefile <- iqtree3("aln/zfy_only/zfy.nt.aln", 
+                               "-nt AUTO", # number of threads
+                               "-t aln/zfy_only/zfy.nt.species.nwk", # user tree guide
+                               "-st CODON",
+                               "--tree-fix",
+                               "-keep_empty_seq",
+                               "--ancestral")
 
 ##### Remove duplicate species nodes from the protein trees  #####
 # For a ~species tree, we only need one sequence per species. Either can be dropped,
