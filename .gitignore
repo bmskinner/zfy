@@ -10,6 +10,7 @@ fasta/aa/*.old
 aln/*
 bin/*
 figure/*
+manual_annotations/*
 paml/*
 nls/*
 rdp5/*
