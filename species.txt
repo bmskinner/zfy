@@ -37,6 +37,7 @@ Pongo pygmaeus
 Rattus norvegicus
 Rattus rattus complex lineage III
 Rhinopithecus roxellana
+Salpingotus crassicauda
 Sciurus carolinensis
 Sicista subtilis trizona
 Sus scrofa domesticus

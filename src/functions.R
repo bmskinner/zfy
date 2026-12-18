@@ -956,7 +956,10 @@ replace.tip.label <- function(tree, old.name, new.name){
 # their MRCA will be used as the root.
 reroot.tree <- function(tree, node.labels, position=0.01){
   if(!all(node.labels %in% tree$tip.label)){
-    flog.info("Not all nodes (%s) are in the tree, cannot reroot, not changing tree", node.labels)
+    
+    missing.nodes <- node.labels[!(node.labels %in% tree$tip.label)]
+    flog.info("Some nodes are missing from the tree (%s), cannot reroot, not changing tree", 
+              paste(missing.nodes, collapse = ","))
     return(tree)
   }
   if(length(node.labels)==1){

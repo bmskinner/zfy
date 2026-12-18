@@ -236,7 +236,7 @@ readr::write_tsv(locations.NLS, "aln/locations.NLS.mammal.tsv")
 # Read the species tree downloaded from TimeTree
 # Replace the Latin names with common names, and ZFX/ZFY suffix to make
 # gene specific species trees
-species.tree <- ape::read.tree("species_names.nwk")
+species.tree <- ape::read.tree("species.nwk")
 species.tree$tip.label <- gsub("_", " ", species.tree$tip.label)
 
 
@@ -1015,55 +1015,57 @@ create.combined.hyphy.meme.tree.file <- function(fg.node, node.name){
   ape::write.tree(hyphy.tree, file = tree.file)
 }
 
-# nodes <- c(eumuroida.node)
-# node.names <- c("eumuroida") #, "muridae", "murinae", "rodentia",
-
-# mapply(create.combined.hyphy.relax.tree.file, nodes, node.names)
-create.mammal.hyphy.relax.tree.file(eumuroida.node, "eumuroida")
-# mapply(create.combined.hyphy.meme.tree.file,  nodes, node.names)
-create.mammal.hyphy.meme.tree.file(eumuroida.node, "eumuroida")
+# Run Hyphy MEME across multiple clade levels, look for best fit
+nodes <- c( "rodentia"= ape::getMRCA(nt.aln.tree, c("Mouse_Zfy2", "Damara_mole-rat_Zfy")),
+            "muroidea"= ape::getMRCA(nt.aln.tree, c("Mouse_Zfy2", "American_beaver_Zfx-like_putative-Zfy")), 
+            "myomorpha" = ape::getMRCA(nt.aln.tree, c("Mouse_Zfy2", "Hungarian_birch_mouse_putative-Zfy")),
+            "eumuroida" = ape::getMRCA(nt.aln.tree, c("Mouse_Zfy2", "Desert_hamster_Zfx-like_putative-Zfy"))
+            )
+node.names <- c("rodentia", "muroidea", "myomorpha", "eumuroida")
+mapply(create.combined.hyphy.relax.tree.file, nodes, node.names)
+mapply(create.combined.hyphy.meme.tree.file,  nodes, node.names)
 
 # Create Hyphy RELAX invokations for shell scripting for the given node names
-# create.hyphy.relax.invokation <- function(node.name){
-#   paste0(
-#     "# Mammal alignment for ", node.name, "\n",
-#     "hyphy relax --alignment  ", FILES$mammal.nt.aln, 
-#     " --tree aln/hyphy/mammal.", node.name , ".hyphy.relax.treefile --reference 'Reference'", 
-#     " --test 'Test' --output aln/hyphy/mammal.", node.name, ".relax.json\n"
-#   )
-# }
-# 
-# # Create Hyphy MEME invokations for shell scripting for the given node names
-# # Use a partition model to allow three different classes of evolution:
-# # Exons 1, 3-6, exon 2 and exon 7
-# create.hyphy.meme.invokation <- function(node.name){
-#   paste0(
-#     "# Mammal partitioned alignment for ", node.name, "\n",
-#     "hyphy meme --alignment  ", FILES$mammal.nt.nexus, " --tree aln/hyphy/mammal.", node.name , ".meme.hyphy.treefile --branches Test --output aln/hyphy/mammal.", node.name, ".meme.json\n",
-#     "# Combined partitioned alignment for ", node.name, "\n",
-#     "hyphy meme --alignment  ", FILES$combined.nt.nexus, " --tree aln/hyphy/combined.", node.name , ".meme.hyphy.treefile --branches Test --output aln/hyphy/combined.", node.name, ".meme.json\n")
-# }
-# 
-# 
+create.hyphy.relax.invokation <- function(node.name){
+  paste0(
+    "# Mammal alignment for ", node.name, "\n",
+    "hyphy relax --alignment  ", FILES$mammal.nt.aln,
+    " --tree aln/hyphy/mammal.", node.name , ".hyphy.relax.treefile --reference 'Reference'",
+    " --test 'Test' --output aln/hyphy/mammal.", node.name, ".relax.json\n"
+  )
+}
+
+# Create Hyphy MEME invokations for shell scripting for the given node names
+# Use a partition model to allow three different classes of evolution:
+# Exons 1, 3-6, exon 2 and exon 7
+create.hyphy.meme.invokation <- function(node.name){
+  paste0(
+    "# Mammal partitioned alignment for ", node.name, "\n",
+    "hyphy meme --alignment  ", FILES$mammal.nt.nexus, " --tree aln/hyphy/mammal.", node.name , ".meme.hyphy.treefile --branches Test --output aln/hyphy/mammal.", node.name, ".meme.json\n",
+    "# Combined partitioned alignment for ", node.name, "\n",
+    "hyphy meme --alignment  ", FILES$combined.nt.nexus, " --tree aln/hyphy/combined.", node.name , ".meme.hyphy.treefile --branches Test --output aln/hyphy/combined.", node.name, ".meme.json\n")
+}
+
+# mapply(create.hyphy.meme.invokation, nodes, node.names)
 
 # HyPhy is installed in a conda environment (hence we can't use 'system2' to
 # directly call 'hyphy'). This creates a script to activate the conda
 # environment and run RELAX.
-write_file(paste0("#!/bin/bash\n",
-                  "source activate hyphy\n\n",
-                  "# RELAX test for relaxed purifying selection in test branches\n",
-                    "# Mammal alignment for eumuroida\n",
-                    "hyphy relax --alignment  ", FILES$mammal.nt.aln, 
-                      " --tree aln/hyphy/mammal.eumuroida.hyphy.relax.treefile --reference 'Reference'", 
-                      " --test 'Test' --output aln/hyphy/mammal.eumuroida.relax.json\n\n",
-                  
-                  "# MEME test for positive selection at individual sites in test branches\n",
-                  "hyphy meme --alignment  ", FILES$mammal.nt.nexus, 
-                    " --tree aln/hyphy/mammal.eumuroida.meme.hyphy.treefile ",
-                    " --branches Test",
-                    " --output aln/hyphy/mammal.eumuroida.meme.json\n"
-),
-"run_hyphy.sh")
+# write_file(paste0("#!/bin/bash\n",
+#                   "source activate hyphy\n\n",
+#                   "# RELAX test for relaxed purifying selection in test branches\n",
+#                     "# Mammal alignment for eumuroida\n",
+#                     "hyphy relax --alignment  ", FILES$mammal.nt.aln, 
+#                       " --tree aln/hyphy/mammal.eumuroida.hyphy.relax.treefile --reference 'Reference'", 
+#                       " --test 'Test' --output aln/hyphy/mammal.eumuroida.relax.json\n\n",
+#                   
+#                   "# MEME test for positive selection at individual sites in test branches\n",
+#                   "hyphy meme --alignment  ", FILES$mammal.nt.nexus, 
+#                     " --tree aln/hyphy/mammal.eumuroida.meme.hyphy.treefile ",
+#                     " --branches Test",
+#                     " --output aln/hyphy/mammal.eumuroida.meme.json\n"
+# ),
+# "run_hyphy.sh")
 
 flog.info( "Running HyPhy RELAX and MEME")
 system2("bash", "run_hyphy.sh")
