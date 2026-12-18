@@ -233,65 +233,6 @@ readr::write_tsv(locations.NLS, "aln/locations.NLS.mammal.tsv")
 
 #### Make species trees ####
 
-##### Fetch TimeTree divergence times to highlight the rapid evolution in the rodents #####
-
-# get.time.tree <- function(tax.a, tax.b){
-#   tryCatch({
-#     tt <- httr::GET(paste0("http://timetree.temple.edu/api/pairwise/",tax.a, "/", tax.b))
-#     Sys.sleep(0.5) # rate limit
-#     if(as.numeric(tt$headers$`content-length`)>1000){
-#       message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
-#       return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
-#                         "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
-#                         "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
-#     }
-#     
-#     ct <- content(tt)
-#     # Parse the response
-#     data <- as.data.frame( str_split(ct, "\r\n"), col.names = c("V1")) %>% 
-#       dplyr::slice_tail(n=1) %>%
-#       tidyr::separate_wider_delim( cols = V1, delim = ",", 
-#                                    names = c("taxon_a_id","taxon_b_id","scientific_name_a",
-#                                              "scientific_name_b","all_total","precomputed_age",
-#                                              "precomputed_ci_low","precomputed_ci_high","adjusted_age"))
-#     return(data)
-#   }, error = function(e) { 
-#     message(paste("Cannot get data for taxa", tax.a, "and", tax.b))
-#     message("Original error message:")
-#     message(conditionMessage(e))
-#     
-#     return(data.frame("taxon_a_id" = tax.a,"taxon_b_id" = tax.b,"scientific_name_a" = NA,
-#                       "scientific_name_b" = NA,"all_total" = NA,"precomputed_age" = NA,
-#                       "precomputed_ci_low" = NA,"precomputed_ci_high" = NA,"adjusted_age" = NA))
-#   }  ) 
-# }
-
-# # Save to avoid repeated API calls
-# if(!file.exists( "time.tree.data.tsv")){
-#   
-#   # Get the NCBI taxon ids for each species and add to metadata
-#   taxon.data <- lapply( METADATA$mammal$species, \(x) httr::GET( paste0("http://timetree.temple.edu/api/taxon/",curl::curl_escape(x)))  ) 
-#   taxon.ids <- sapply(lapply(taxon.data, httr::content), \(x) x$taxon_id)
-#   METADATA$mammal$taxon_id <- taxon.ids
-#   
-#   # Find the pairwise distances between each species
-#   pairwise.species <- expand.grid(unique(METADATA$mammal$taxon_id), unique(METADATA$mammal$taxon_id)) %>%
-#     dplyr::filter(Var1!=Var2, Var1<Var2) %>% # only call each pair once
-#     dplyr::arrange(Var1, Var2)
-#   
-#   pairwise.times <- do.call(rbind, mapply(get.time.tree, pairwise.species$Var1, pairwise.species$Var2, SIMPLIFY = FALSE))
-#   write_tsv(pairwise.times, file = "time.tree.data.tsv", col_names = T, quote = "none")
-# }
-
-##### Create species trees for ZFX and ZFY using TimeTree Newick tree #####
-
-# Create a species list for use in bulk TimeTree website. Note that this may not 
-# retrieve the full species tree - check manually. The manual output is saved
-# to ./species_names.nwk
-# write.table(unique(METADATA$mammal$species), file = "figure/species_names.tsv", 
-#             row.names = FALSE, col.names = FALSE, quote = FALSE)
-
-
 # Read the species tree downloaded from TimeTree
 # Replace the Latin names with common names, and ZFX/ZFY suffix to make
 # gene specific species trees
@@ -342,12 +283,12 @@ set.node.clade.names <- function(species.tree){
   species.tree <- update.node.label(species.tree, "Muroidea", "Mus musculus", "Castor canadensis")
   species.tree <- update.node.label(species.tree, "Castor", "Castor fiber", "Castor canadensis")
   species.tree <- update.node.label(species.tree, "Bathyergidae", "Fukomys damarensis", "Heterocephalus glaber")
-  species.tree <- update.node.label(species.tree, "Muroidea-Bathyergidae", "Mus musculus", "Fukomys damarensis")
+  species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus", "Fukomys damarensis")
   species.tree <- update.node.label(species.tree, "Myomorpha", "Sicista trizona", "Mus musculus")
   species.tree <- update.node.label(species.tree, "Marmotini", "Marmota marmota", "Urocitellus parryii")
   species.tree <- update.node.label(species.tree, "Ictidomys-Urocitellus", "Ictidomys tridecemlineatus", "Urocitellus parryii")
   species.tree <- update.node.label(species.tree, "Sciuridae", "Marmota marmota", "Sciurus carolinensis")
-  species.tree <- update.node.label(species.tree, "Rodentia", "Mus musculus", "Sciurus carolinensis")
+  species.tree <- update.node.label(species.tree, "Bathyergidae-Sciuridae", "Mus musculus", "Sciurus carolinensis")
   species.tree <- update.node.label(species.tree, "Hominini", "Pan troglodytes", "Homo sapiens")
   species.tree <- update.node.label(species.tree, "Homininae", "Gorilla gorilla", "Homo sapiens")
   species.tree <- update.node.label(species.tree, "Hominidae", "Pongo pygmaeus", "Homo sapiens")
@@ -489,12 +430,16 @@ zfy.aa.aln.tree <- tidytree::drop.tip(zfy.aa.aln.tree, "Mouse_Zfy2")
 zfy.aa.aln.tree <- tidytree::drop.tip(zfy.aa.aln.tree, "African_Grass_Rat_ZFY2-like_1") 
 
 # Root the trees on monotremes
-zfx.aa.aln.tree <- reroot.tree(zfx.aa.aln.tree, c("Platypus_ZFX", "Autralian_echidna_ZFX"), position = 0.015)
-zfy.aa.aln.tree <- reroot.tree(zfy.aa.aln.tree, c("Platypus_ZFX", "Autralian_echidna_ZFX"), position = 0.015)
+zfx.aa.aln.tree <- reroot.tree(zfx.aa.aln.tree, c("Platypus_ZFX", "Australian_echidna_ZFX"), position = 0.015)
+zfy.aa.aln.tree <- reroot.tree(zfy.aa.aln.tree, c("Platypus_ZFX", "Australian_echidna_ZFX"), position = 0.015)
 
 # Remove gene names so tip labels are comparable
 zfx.aa.aln.tree$tip.label <- str_replace(zfx.aa.aln.tree$tip.label, "_Z[F|f][X|x].*", "")
 zfy.aa.aln.tree$tip.label <- str_replace(zfy.aa.aln.tree$tip.label, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")
+
+# Save the reformatted trees
+ape::write.tree(zfx.aa.aln.tree, zfx.aa.aln.treefile)
+ape::write.tree(zfy.aa.aln.tree, zfy.aa.aln.treefile)
 
 ##### Remove duplicate species nodes from the nucleotide trees  #####
 # For a ~species tree, we only need one sequence per species. Either can be dropped,
@@ -509,29 +454,18 @@ zfy.nt.aln.tree <- tidytree::drop.tip(zfy.nt.aln.tree, "Mouse_Zfy2")
 zfy.nt.aln.tree <- tidytree::drop.tip(zfy.nt.aln.tree, "African_Grass_Rat_ZFY2-like_1") 
 
 # Root the trees on monotremes
-zfx.nt.aln.tree <- reroot.tree(zfx.nt.aln.tree, c("Platypus_ZFX", "Autralian_echidna_ZFX"), position = 0.015)
-zfy.nt.aln.tree <- reroot.tree(zfy.nt.aln.tree, c("Platypus_ZFX", "Autralian_echidna_ZFX"), position = 0.015)
+zfx.nt.aln.tree <- reroot.tree(zfx.nt.aln.tree, c("Platypus_ZFX", "Australian_echidna_ZFX"), position = 0.015)
+zfy.nt.aln.tree <- reroot.tree(zfy.nt.aln.tree, c("Platypus_ZFX", "Australian_echidna_ZFX"), position = 0.015)
 
 # Remove gene names so tip labels are comparable
 zfx.nt.aln.tree$tip.label <- str_replace(zfx.nt.aln.tree$tip.label, "_Z[F|f][X|x].*", "")
 zfy.nt.aln.tree$tip.label <- str_replace(zfy.nt.aln.tree$tip.label, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")
 
-##### Plot ZFX / ZFY tree comparisons  #####
+# Save the reformatted trees
+ape::write.tree(zfx.nt.aln.tree, zfx.nt.aln.treefile)
+ape::write.tree(zfy.nt.aln.tree, zfy.nt.aln.treefile)
 
-# Plot the two trees with node labels
-zfx.nt.aln.tree.plot <- plot.tree(zfx.nt.aln.tree) + geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")
-zfy.nt.aln.tree.plot <- plot.tree(zfy.nt.aln.tree) + geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")
-
-save.double.width("figure/species.tree.nt.zfx.png", zfx.nt.aln.tree.plot)
-save.double.width("figure/species.tree.nt.zfy.png", zfy.nt.aln.tree.plot)
-
-zfx.aa.aln.tree.plot <- plot.tree(zfx.aa.aln.tree) + geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")
-zfy.aa.aln.tree.plot <- plot.tree(zfy.aa.aln.tree) + geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")
-
-save.double.width("figure/species.tree.aa.zfx.png", zfx.aa.aln.tree.plot)
-save.double.width("figure/species.tree.aa.zfy.png", zfy.aa.aln.tree.plot)
-
-# Run ancestral sequence reconstruction ####
+#### Run ancestral sequence reconstruction ####
 
 ##### Create ancestral protein sequence reconstructions including indels as per ancseq #####
 
@@ -584,9 +518,9 @@ ancestral.zfx.seqs <- read.table("aln/zfx_only/zfx.aa.aln.state", header=TRUE)
 
 # Remove ancestral sites marked as indels
 
-ancestral.zfy.seqs <- merge(ancestral.zfy.seqs, ancestral.zfy.indels, by = c("Node", "Site"), all.x = TRUE) %>%
+ancestral.zfy.seqs <- merge(ancestral.zfy.seqs, ancestral.zfy.indels, by = c("Node", "Site"), all.x = TRUE) |>
   dplyr::mutate(State.x = ifelse(State.y == 0, State.x, "-"))
-ancestral.zfx.seqs <- merge(ancestral.zfx.seqs, ancestral.zfx.indels, by = c("Node", "Site"), all.x = TRUE) %>%
+ancestral.zfx.seqs <- merge(ancestral.zfx.seqs, ancestral.zfx.indels, by = c("Node", "Site"), all.x = TRUE) |>
   dplyr::mutate(State.x = ifelse(State.y == 0, State.x, "-"))
 
 write.table(ancestral.zfy.seqs, "aln/zfy_only/zfy.indel.filtered.state")
@@ -595,10 +529,10 @@ write.table(ancestral.zfx.seqs, "aln/zfx_only/zfx.indel.filtered.state")
 ##### Export ancestral protein ZFX/Y reconstructions for each node in the species tree #####
 
 get.node.sequence <- function(node.name, ancestral.seq.table, type){
-  ancestral.seq.table %>%
-    dplyr::filter(Node==node.name) %>%
-    dplyr::arrange(Site) %>%
-    dplyr::select(State.x) %>%
+  ancestral.seq.table |>
+    dplyr::filter(Node==node.name) |>
+    dplyr::arrange(Site) |>
+    dplyr::select(State.x) |>
     dplyr::summarise(Seq =  paste0(">", type, "_", node.name, "\n", paste(State.x, collapse = "")))
 }
 
@@ -623,27 +557,30 @@ ape::write.dna(ALIGNMENTS$nt.mammal.ape, "aln/ancestral.zfx.zfy.nodes.fa", forma
 #### Write geneconv configuration file ####
 
 # Put Zfx and Zfy for each ancestral node in a group string
-ancestral.node.string <- paste( paste0("-group ", species.tree$node.label[-1], " ZFX_", species.tree$node.label[-1], " ZFY_", species.tree$node.label[-1]), collapse = "\n")
+ancestral.node.string <- paste( paste0("-group ", species.tree$node.label[-1], 
+                                       " ZFX_", species.tree$node.label[-1], 
+                                       " ZFY_", species.tree$node.label[-1]), 
+                                collapse = "\n")
 
 # Now do the same for the species sequences
-split.gene.names <- METADATA$mammal %>%
+split.gene.names <- METADATA$mammal |>
   # Since we're about to split on 'Z', remove secondary instances of the string
   # keeping whatever - or _ was in the original name
   dplyr::mutate(common.name = str_replace(common.name, "(?i)putative-Zfy", "putative-Y"),
-                common.name = str_replace(common.name, "(?i)putative_Zfy", "putative_Y")) %>%
+                common.name = str_replace(common.name, "(?i)putative_Zfy", "putative_Y")) |>
   separate_wider_delim(common.name, 
-                       delim= "Z", names = c("Species", "Gene"), too_few = "debug", too_many = "debug") %>%
+                       delim= "Z", names = c("Species", "Gene"), too_few = "debug", too_many = "debug") |>
   dplyr::mutate(Species = str_replace(Species, "_$", ""),
-                Gene = paste0("Z", Gene)) %>%
+                Gene = paste0("Z", Gene)) |>
   # Repair gene names following the split earlier
   dplyr::mutate( Gene = str_replace(Gene, fixed("Zfx-like_putative_Y"), "Zfx-like_putative_Zfy"),
                  Gene = str_replace(Gene, fixed("ZFX-like_putative_Y"), "ZFX-like_putative_ZFY"),
                  Gene = str_replace(Gene, fixed("Zfx-like_putative-Y"), "Zfx-like_putative-Zfy"),
                  Gene = str_replace(Gene, fixed("ZFX-like_putative-Y"), "ZFX-like_putative-ZFY"),
-                 Seq = paste0(Species, "_", Gene)) %>%
-  dplyr::arrange(Species, Gene) %>%
-  dplyr::group_by(Species) %>%
-  dplyr::reframe(GroupString =  paste("-group", Species, paste(Seq, collapse = " "))) %>%
+                 Seq = paste0(Species, "_", Gene)) |>
+  dplyr::arrange(Species, Gene) |>
+  dplyr::group_by(Species) |>
+  dplyr::reframe(GroupString =  paste("-group", Species, paste(Seq, collapse = " "))) |>
   dplyr::distinct()
 
 
@@ -699,17 +636,17 @@ ape::write.FASTA(zf.all, file = FILES$final.intron.nt.fas)
 ##### Write final intron metadata to supplement #####
 
 list.files(path = c("fasta/final.intron.zfx","fasta/final.intron.zfy" ), 
-           pattern = "*.fa$", include.dirs = T, full.names = T) %>%
-  lapply(., read.fasta) %>%
-  read.metadata(.) %>%
+           pattern = "*.fa$", include.dirs = T, full.names = T) |>
+  lapply(., read.fasta) |>
+  read.metadata() |>
   dplyr::mutate(Species_common_name = str_replace(common.name, "_Z[F|f][X|x].*", ""),
-                Species_common_name = str_replace(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")) %>%
+                Species_common_name = str_replace(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", "")) |>
   dplyr::rename(Accession = accession, Species = species, Group = group,
-                Name_in_figures = common.name, Description = original.name  ) %>%
-  dplyr::distinct() %>%
-  dplyr::select(Accession, Species, Group, Name_in_figures, Description ) %>%
-  dplyr::arrange(Group, Species) %>%
-  create.xlsx(., "figure/accessions.final.intron.supplement.xlsx")
+                Name_in_figures = common.name, Description = original.name  )|>
+  dplyr::distinct()|>
+  dplyr::select(Accession, Species, Group, Name_in_figures, Description ) |>
+  dplyr::arrange(Group, Species) |>
+  create.xlsx("figure/accessions.final.intron.supplement.xlsx")
 
 ##### Remove final intron repeats via RepeatMasker #####
 

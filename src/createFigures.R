@@ -184,6 +184,27 @@ data.frame(sequence = nt.aln.tree$tip.label,
   as.data.frame %>%
   create.xlsx(., "figure/rate.zfx.zfy.nt.xlsx")
 
+
+#### Plot the species-rate trees for Zfx and Zfy ####
+
+zfx.aa.aln.tree <- ape::read.tree(zfx.aa.aln.treefile)
+zfy.aa.aln.tree <- ape::read.tree(zfy.aa.aln.treefile)
+zfx.nt.aln.tree <- ape::read.tree(zfx.nt.aln.treefile)
+zfy.nt.aln.tree <- ape::read.tree(zfy.nt.aln.treefile)
+
+# Plot the two trees with node labels
+zfx.nt.aln.tree.plot <- plot.tree(zfx.nt.aln.tree) + geom_nodelab(size=2, nudge_x = -0.004, nudge_y = 0.5, hjust=1,  node = "internal")
+zfy.nt.aln.tree.plot <- plot.tree(zfy.nt.aln.tree) + geom_nodelab(size=2, nudge_x = -0.004, nudge_y = 0.5, hjust=1,  node = "internal")
+
+save.double.width("figure/species.tree.nt.zfx.png", zfx.nt.aln.tree.plot)
+save.double.width("figure/species.tree.nt.zfy.png", zfy.nt.aln.tree.plot)
+
+zfx.aa.aln.tree.plot <- plot.tree(zfx.aa.aln.tree) + geom_nodelab(size=2, nudge_x = -0.004, nudge_y = 0.5, hjust=1,  node = "internal")
+zfy.aa.aln.tree.plot <- plot.tree(zfy.aa.aln.tree) + geom_nodelab(size=2, nudge_x = -0.004, nudge_y = 0.5, hjust=1,  node = "internal")
+
+save.double.width("figure/species.tree.aa.zfx.png", zfx.aa.aln.tree.plot)
+save.double.width("figure/species.tree.aa.zfy.png", zfy.aa.aln.tree.plot)
+
 #### Plot dN/dS globally in mammals ####
 
 kaks.pairwise.plot <- plot.kaks(FILES$mammal.nt.aln, 
