@@ -36,6 +36,7 @@ flog.info("Setup: Defining global functions and variables")
 #### Global variables #####
 ZFY.TREE.COLOUR <- "#860086"  #3B4992
 ZFX.TREE.COLOUR <- "#3CB22D" #EE0000
+ZFA.TREE.COLOUR <- "orange"
 OUT.TREE.COLOUR <- "#303030"
 TAD.COLOUR      <- "#00366C" # fill color max from "grDevices::Blues 3"
 NLS.COLOUR      <- "#3CB22D"  #60CC52 #2CA02C
@@ -119,8 +120,9 @@ read.metadata <- function(read.fasta.output){
   # Grouping for trees
   metadata %<>%
     dplyr::mutate(group = case_when(grepl("ZFY", common.name, ignore.case=T) ~ "ZFY",
+                                    grepl("ZFA", common.name, ignore.case=T) ~ "ZFA",
                                     common.name %in% outgroup.sequences ~ "Outgroup",
-                                    T ~ "ZFX"))
+                                    .default = "ZFX"))
   metadata
 }
 
@@ -227,6 +229,7 @@ prepare.fas.files <- function(){
   metadata <- list()
   metadata$mammal <- read.metadata(fa.read) %>%
     dplyr::mutate(Species_common_name = str_replace(common.name, "_Z[F|f][X|x].*", ""),
+                  Species_common_name = str_replace(common.name, "_Z[F|f][A|a].*", ""),
                   Species_common_name = str_replace(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", ""))
   
   # Write the combined fasta to file with .fas extension
@@ -242,6 +245,7 @@ prepare.fas.files <- function(){
   outgroup.nt.raw   <- read.sequences(outgroup.fa.read)
   metadata$outgroup <-  read.metadata(outgroup.fa.read) %>%
     dplyr::mutate(Species_common_name = str_replace(common.name, "_Z[F|f][X|x].*", ""),
+                  Species_common_name = str_replace(common.name, "_Z[F|f][A|a].*", ""),
                   Species_common_name = str_replace(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", ""))
   
   # Combine the outgroups with the mammals
@@ -300,7 +304,8 @@ plot.tree <- function(tree.data, tiplab.font.size = 2, ...){
   ggtree(tree.data) + 
     geom_tree() +
     geom_tiplab(size=tiplab.font.size, aes_string(...))+
-    scale_color_manual(values = c(OUT.TREE.COLOUR, ZFX.TREE.COLOUR, ZFY.TREE.COLOUR))+
+    scale_color_manual(values = c("Outgroup"=OUT.TREE.COLOUR, "ZFX"=ZFX.TREE.COLOUR, 
+                                  "ZFY"=ZFY.TREE.COLOUR, "ZFA"=ZFA.TREE.COLOUR))+
     # geom_nodelab(size=2, nudge_x = -0.003, nudge_y = 0.5, hjust=1,  node = "internal")+
     geom_nodepoint(size=1.25,  col="black")+
     geom_nodepoint(size=0.65,  col=node.label.values$colour)+

@@ -22,10 +22,12 @@ Marmota marmota
 Meriones unguiculatus
 Monodelphis domestica
 Monodon monoceros
+Mus caroli
 Mus musculus domesticus
 Mustela erminea
 Odobenus rosmarus rosmarus
 Odocoileus virginianus
+Orientallactaga bullata
 Ornithorhynchus anatinus
 Pan troglodytes ellioti
 Papio anubis
