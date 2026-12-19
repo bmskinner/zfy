@@ -44,14 +44,14 @@ ZF.COLOUR       <- "grey"
 
 # Common file paths
 FILES <- list(
-  mammal.nt.fas = "fasta/mammal.fas",
-  # mammal.aa.fas = "fasta/mammal.aa.fas",
-  combined.nt.fas = "fasta/combined.fas",
+  mammal.fas = "fasta/mammal.fas",
+  combined.fas = "fasta/combined.fas",
+  
   combined.nt.aln = "aln/combined/combined.nt.aln",
   combined.nt.nexus = "aln/combined/combined.nt.nex",
   combined.nt.partition = "aln/combined/combined.nt.partition",
-  # combined.aa.fas = "fasta/combined.aa.fas",
   combined.aa.aln = "aln/combined/combined.aa.aln",
+  
   mammal.nt.aln = "aln/mammal/mammal.nt.aln",
   mammal.nt.nexus = "aln/mammal/mammal.nt.nex",
   mammal.nt.partition = "aln/mammal/mammal.nt.partition",
@@ -214,10 +214,7 @@ create.xlsx = function(data, file.name, cols.to.fixed.size.font = NULL, cols.to.
 # Read source FASTA files, combine to single .fas and translate
 # to protein. Read metadata
 prepare.fas.files <- function(){
-  
-  # Putative Zfy sequences in rodents detected with NCBI gene search:
-  # rodent[orgn:__txid9989] AND zinc finger X-chromosomal protein-like 
-  
+
   # Read all unaligned sequence files with .fa extension
   fa.files <- list.files(path = "fasta/nt", pattern = "*.fa$", 
                          include.dirs = T, full.names = T)
@@ -228,14 +225,13 @@ prepare.fas.files <- function(){
   
   metadata <- list()
   metadata$mammal <- read.metadata(fa.read) %>%
-    dplyr::mutate(Species_common_name = str_replace(common.name, "_Z[F|f][X|x].*", ""),
-                  Species_common_name = str_replace(common.name, "_Z[F|f][A|a].*", ""),
-                  Species_common_name = str_replace(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*", ""))
+    dplyr::mutate(Species_common_name = stringr::str_remove(common.name, "_Z[F|f][X|x].*"),
+                  Species_common_name = stringr::str_remove(common.name, "_Z[F|f][A|a].*"),
+                  Species_common_name = stringr::str_remove(Species_common_name, "(_putative)?(_|-)Z[F|f][X|x|Y|y].*"))
   
   # Write the combined fasta to file with .fas extension
-  ape::write.FASTA(mammal.nt.raw, file = FILES$mammal.nt.fas)
-  # ape::write.FASTA(mammal.aa.raw, file = FILES$mammal.aa.fas)
-  
+  ape::write.FASTA(mammal.nt.raw, file = FILES$mammal.fas)
+
   # Read outgroup NT FA files
   # Read all unaligned sequence files with .fa extension
   outgroup.nt.files <- list.files(path = "fasta/aa", pattern = "*.fa$", 
@@ -255,8 +251,7 @@ prepare.fas.files <- function(){
   combined.nt.raw <- c(outgroup.nt.raw, mammal.nt.raw) # all sequences
   combined.aa.raw <- ape::trans(combined.nt.raw)
   
-  ape::write.FASTA(combined.nt.raw, file = FILES$combined.nt.fas)
-  # ape::write.FASTA(combined.aa.raw, file = FILES$combined.aa.fas)
+  ape::write.FASTA(combined.nt.raw, file = FILES$combined.fas)
   
   # Create supplementary table with all accessions and sequence info
   flog.info("Writing metadata in Excel format")

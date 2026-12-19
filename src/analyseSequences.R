@@ -74,13 +74,13 @@ flog.info("Creating mammal plus outgroup alignments")
 # Direct download link:
 # https://www.agap-ge2pop.org/wp-content/uploads/macse/releases/macse_v2.07.jar
 # Use macse to align the nt files for combined species
-macse.align(fa.file = FILES$combined.nt.fas,
+macse.align(fa.file = FILES$combined.fas,
             out.dir = "aln/combined")
 
 ##### Read alignments and create partition files ######
 flog.info("Creating mammal alignments")
 # Run a codon aware alignment with MACSE
-macse.align(fa.file = FILES$mammal.nt.fas,
+macse.align(fa.file = FILES$mammal.fas,
             out.dir = "aln/mammal")
 
 # Read all alignments in ape and Biostrings formats
@@ -127,13 +127,15 @@ flog.info("Creating trees")
 # Combined data with all outgroups
 FILES$combined.aa.aln.treefile <- iqtree3(aln.file = FILES$combined.aa.aln,
                                           "--ufboot 1000",
-                                          "--alrt 1000"
+                                          "--alrt 1000",
+                                          threads = 12
 )
 
 # Mammal only
 FILES$mammal.aa.aln.treefile <- iqtree3(aln.file = FILES$mammal.aa.aln,
                                         "--ufboot 1000",  # number of bootstrap replicates
-                                        "--alrt 1000"  # number of approximate likelihood ratio test replicates
+                                        "--alrt 1000",  # number of approximate likelihood ratio test replicates
+                                        threads = 12
 )
 
 ##### Create CDS NT trees #####
@@ -143,6 +145,7 @@ FILES$mammal.aa.aln.treefile <- iqtree3(aln.file = FILES$mammal.aa.aln,
 
 # All outgroups
 FILES$combined.nt.aln.treefile <- iqtree3(aln.file = FILES$combined.nt.aln,
+                                          threads = 12,
                                           "--ufboot 1000",  # number of bootstrap replicates
                                           "--alrt 1000" ,  # number of approximate likelihood ratio test replicates
                                           "--seqtype CODON",
@@ -151,6 +154,7 @@ FILES$combined.nt.aln.treefile <- iqtree3(aln.file = FILES$combined.nt.aln,
 
 # Mammal only
 FILES$mammal.nt.aln.treefile <- iqtree3(aln.file = FILES$mammal.nt.aln,
+                                        threads = 12,
                                         "--ufboot 1000",  # number of bootstrap replicates
                                         "--alrt 1000" ,  # number of approximate likelihood ratio test replicates
                                           "--seqtype CODON",
